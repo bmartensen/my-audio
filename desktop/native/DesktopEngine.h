@@ -11,7 +11,6 @@
 
 #include "InputChannel.h"
 #include "LiveChain.h"
-#include "PlaybackLoop.h"
 #include "ProjectMix.h"
 #include "Wav.h"
 
@@ -83,7 +82,6 @@ public:
     void setMetronome(bool enabled, float bpm, float volume);
     std::vector<float> renderPlayback();
     void seekPlayback(int64_t frame);
-    void setLoop(int64_t start, int64_t end) { mLoop.set(start, end); }
 
     /** Audio thread entry; [input] is null for playback only. */
     void process(float *output, const float *input, uint32_t frames);
@@ -95,12 +93,11 @@ private:
     /** [inputChannel] other than Device opens the microphone in stereo and records that channel. */
     bool openDevice(bool duplex, InputChannel inputChannel = InputChannel::Device);
     void closeDevice();
-    void mix(float *output, int channels, int numFrames, float *mixOnly, bool looping);
+    void mix(float *output, int channels, int numFrames, float *mixOnly);
     void writerLoop();
     int64_t mixFrames() const { return static_cast<int64_t>(mMixLeft.size()); }
 
     std::mutex mLock;
-    PlaybackLoop mLoop;
     std::vector<float> mMixLeft;
     std::vector<float> mMixRight;
     void *mDevice = nullptr;  // ma_device, owned

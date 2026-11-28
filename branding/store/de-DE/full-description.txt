@@ -7,7 +7,7 @@ DEINEN KLANG GESTALTEN
 Regle Lautstärke und Panorama jeder Spur. Höre einzelne Spuren solo, schalte andere stumm und forme den Klang mit EQ, Kompressor und Stereo-Hall. Klangvorlagen erleichtern den Einstieg. Mit dem Lautstärkeverlauf kannst du einzelne Passagen anheben oder ausblenden. Klick- und Übersprech-Entfernung helfen, den Mix aufzuräumen.
 
 IDEEN IM BLICK BEHALTEN
-Notiere Songtexte, Akkorde und Spielhilfen in einem gemeinsamen Textfeld pro Projekt. Blende die Notizen beim Abspielen oder Aufnehmen ein und passe die Schriftgröße an. Das Gitarrenstimmgerät unterstützt die Standardstimmung E–A–D–G–H–E bei 440 Hz, mit automatischer oder manueller Saitenwahl. Wiederhole einen Abschnitt in der Übe-Schleife.
+Notiere Songtexte, Akkorde und Spielhilfen in einem gemeinsamen Textfeld pro Projekt. Blende die Notizen beim Abspielen oder Aufnehmen ein und passe die Schriftgröße an. Das Gitarrenstimmgerät unterstützt die Standardstimmung E–A–D–G–H–E bei 440 Hz, mit automatischer oder manueller Saitenwahl.
 
 TEILEN UND SICHERN
 Teile deinen fertigen Stereo-Mix als Ogg/Opus über das Android-Teilen-Menü. Exportiere ausgerichtete WAV-Einzelspuren für die Weiterarbeit in deiner DAW oder sichere das vollständige Projekt als ZIP. Projektsicherungen lassen sich wieder importieren.

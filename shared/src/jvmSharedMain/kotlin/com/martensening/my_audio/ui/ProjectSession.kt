@@ -20,7 +20,6 @@ import com.martensening.my_audio.audio.Waveform
 import com.martensening.my_audio.data.Metronome
 import com.martensening.my_audio.data.NotesScroll
 import com.martensening.my_audio.data.PreRoll
-import com.martensening.my_audio.data.PlaybackLoop
 import com.martensening.my_audio.data.ProjectArchive
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.Project
@@ -303,10 +302,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 if (project.audibleTracks.isEmpty()) return@startTransport
                 AudioEngine.prepare(project, repository)
                 AudioEngine.applyMetronome(project.metronome, recording = false)
-                // With an active loop, playback starts at the loop, otherwise at the start marker.
-                val loop = project.activeLoop
-                AudioEngine.applyLoop(loop)
-                val start = loop?.startFrames ?: playbackStart(project)
+                val start = playbackStart(project)
                 transportRoute = platform.route()
                 if (AudioEngine.startPlayback(transportRoute!!, start)) {
                     // The notes follow project time: they start at the line belonging to the start.
@@ -431,17 +427,6 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         }
     }
 
-    /** Applies immediately, also while playing, and is stored with the project. */
-    fun setLoop(loop: PlaybackLoop?) {
-        val project = _state.value.project ?: return
-        if (project.loop == loop) return
-        recordUndo(project)
-        val updated = project.copy(loop = loop)
-        _state.update { it.copy(project = updated) }
-        if (_state.value.mode == TransportMode.Playing) AudioEngine.applyLoop(updated.activeLoop)
-        viewModelScope.launch(Dispatchers.IO) { repository.setLoop(projectId, loop) }
-    }
-
     /** Volume, pan and effects are re-rendered into the mix, never written to the take itself. */
     fun setTrackSettings(track: Track) = changeProject { repository.updateTrack(projectId, track) }
 
@@ -502,7 +487,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         }
     }
 
-    /** Where Play starts without a loop: the marker, or the beginning once the marker lies after the end. */
+    /** Where Play starts: the marker, or the beginning once the marker lies after the end. */
     private fun playbackStart(project: Project): Long =
         _state.value.startMarkerFrames.takeIf { it < project.lengthFrames }?.coerceAtLeast(0) ?: 0
 
@@ -659,7 +644,6 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             val solo = track.copy(muted = false, volumeEnvelope = VolumeEnvelope.sanitize(points, track.endFrames))
             AudioEngine.prepare(project.copy(tracks = listOf(solo)), repository)
             AudioEngine.applyMetronome(project.metronome.copy(enabled = false), recording = false)
-            AudioEngine.applyLoop(null)
             transportRoute = platform.route()
             if (AudioEngine.startPlayback(transportRoute!!)) {
                 AudioEngine.seekPlayback(frame.coerceIn(0, (track.endFrames - 1).coerceAtLeast(0)))
@@ -803,9 +787,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     /**
-     * Auditioning the effects of [trackId] uses the track itself as its chain receives it: the
-     * active loop where it overlaps the track, else from the position when the dialog opened, else
-     * from the track's start.
+     * Auditioning the effects of [trackId] uses the track itself as its chain receives it: from the
+     * position when the dialog opened, else from the track's start.
      */
     fun trackAuditionSource(trackId: Long): AuditionSource {
         val position = _state.value.positionFrames
@@ -839,10 +822,6 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
 
     /** Start and length of the audition excerpt within [first, end) of the project. */
     private fun auditionRange(project: Project, first: Long, end: Long, position: Long): Pair<Long, Long> {
-        val loop = project.activeLoop
-        if (loop != null && loop.startFrames < end && loop.endFrames > first) {
-            return loop.startFrames to minOf(loop.lengthFrames, MAX_AUDITION_FRAMES)
-        }
         val start = if (position >= first && position < end - AUDITION_FRAMES / 2) position else first
         return start to minOf(AUDITION_FRAMES, end - start)
     }
@@ -968,9 +947,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         private const val MONITOR_INTERVAL_MILLIS = 50L
         private const val PRE_ROLL_TICK_MILLIS = 50L
         private const val MIN_TAKE_FRAMES = NativeAudio.SAMPLE_RATE / 2L
-        /** Effect audition: excerpt length, and the longest loop it takes as a whole. */
+        /** Effect audition: excerpt length. */
         private const val AUDITION_FRAMES = NativeAudio.SAMPLE_RATE * 6L
-        private const val MAX_AUDITION_FRAMES = NativeAudio.SAMPLE_RATE * 12L
         private const val WAV_HEADER_BYTES = 44L
         private const val EXPORT_DIR = "exports"
         private const val STEMS_DIR = "stems"

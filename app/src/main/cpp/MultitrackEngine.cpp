@@ -158,9 +158,7 @@ bool MultitrackEngine::startMonitoring(int outputDeviceId, int inputDeviceId, bo
 bool MultitrackEngine::startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth) {
     std::lock_guard<std::mutex> guard(mLock);
     if (mOutput || mMixLeft.empty()) return false;
-    // With a practice loop, the very first block already starts there.
-    const PlaybackLoop::Range loop = mLoop.range();
-    mPosition = loop.active() ? loop.start : std::clamp<int64_t>(startFrame, 0, mixFrames());
+    mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
     mRecording = false;
     mWarmup.reset(bluetooth ? kSampleRate * StreamWarmup::kBluetoothSeconds : 0);
@@ -278,17 +276,14 @@ void MultitrackEngine::closeStreams() {
     }
 }
 
-void MultitrackEngine::mix(float *output, int channels, int numFrames, float *mixOnly, bool looping) {
+void MultitrackEngine::mix(float *output, int channels, int numFrames, float *mixOnly) {
     const int64_t seek = mSeekRequest.exchange(-1, std::memory_order_relaxed);
     int64_t position = seek >= 0 ? seek : mPosition.load(std::memory_order_relaxed);
     const int64_t length = mixFrames();
     const bool metronome = mMetronomeEnabled.load(std::memory_order_relaxed);
     const ClickGrid grid(mMetronomeBpm.load(std::memory_order_relaxed), kSampleRate);
     const float metronomeGain = mMetronomeGain.load(std::memory_order_relaxed);
-    // Only playback loops; a take and the shared export need the continuous project timeline.
-    const PlaybackLoop::Range loop = looping ? mLoop.range() : PlaybackLoop::Range{0, -1};
     for (int frame = 0; frame < numFrames; ++frame) {
-        position = loop.wrap(position);
         const int64_t projectFrame = position++;
         const bool inMix = projectFrame >= 0 && projectFrame < length;
         float left = inMix ? mMixLeft[projectFrame] : 0.0f;
@@ -314,7 +309,7 @@ void MultitrackEngine::mix(float *output, int channels, int numFrames, float *mi
             for (int channel = 2; channel < channels; ++channel) out[channel] = 0.0f;
         }
     }
-    mPosition.store(loop.wrap(position), std::memory_order_relaxed);
+    mPosition.store(position, std::memory_order_relaxed);
 }
 
 oboe::DataCallbackResult MultitrackEngine::onBothStreamsReady(const void *inputData, int numInputFrames,
@@ -361,7 +356,7 @@ oboe::DataCallbackResult MultitrackEngine::PlaybackCallback::onAudioReady(oboe::
         std::fill_n(static_cast<float *>(audioData), numFrames * stream->getChannelCount(), 0.0f);
         return oboe::DataCallbackResult::Continue;
     }
-    mEngine.mix(static_cast<float *>(audioData), stream->getChannelCount(), numFrames, nullptr, true);
+    mEngine.mix(static_cast<float *>(audioData), stream->getChannelCount(), numFrames);
     if (mEngine.positionFrames() >= mEngine.mixFrames()) {
         mEngine.mActive.store(false, std::memory_order_relaxed);
         return oboe::DataCallbackResult::Stop;

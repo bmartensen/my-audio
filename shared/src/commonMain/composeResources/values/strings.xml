@@ -93,10 +93,6 @@
     <string name="track_uncalibrated">Recorded without calibration</string>
     <string name="track_solo">Solo</string>
     <string name="track_unsolo">Solo off</string>
-    <string name="loop_toggle">Loop on/off</string>
-    <string name="loop_none">No loop</string>
-    <string name="loop_off">Loop off</string>
-    <string name="loop_range">Loop %1$s – %2$s</string>
     <string name="track_mute">Mute track</string>
     <string name="track_unmute">Unmute track</string>
 

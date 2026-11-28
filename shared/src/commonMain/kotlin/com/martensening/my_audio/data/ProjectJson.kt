@@ -34,13 +34,12 @@ object ProjectJson {
     private val METRONOME_KEYS = setOf("enabled", "bpm", "volume", "duringPlayback")
     private val PROJECT_KEYS = setOf(
         "version", "id", "name", "notes", "notesTextSize", "notesScroll", "preRoll", "createdAtMillis", "sampleRate",
-        "nextTrackNumber", "metronome", "master", "loop", "tracks", "recordTrack"
+        "nextTrackNumber", "metronome", "master", "tracks", "recordTrack"
     )
     private val PROJECT_NESTED = mapOf(
         "notesScroll" to setOf("enabled", "secondsPerLine"),
         "preRoll" to setOf("enabled", "seconds"),
         "metronome" to METRONOME_KEYS,
-        "loop" to setOf("startFrames", "endFrames", "enabled"),
         "master" to setOf("chain")
     )
     private val TRACK_KEYS = setOf(
@@ -86,7 +85,7 @@ object ProjectJson {
         if (unknown.isEmpty) return this
         val merged = LinkedHashMap<String, JsonElement>(this)
         for ((key, fields) in unknown.nested) {
-            // A sub-object that is no longer written (e.g. a removed loop) takes its unknown fields with it.
+            // A sub-object that is not written takes its unknown fields with it.
             val known = merged[key] as? JsonObject ?: continue
             merged[key] = JsonObject(known + fields.filterKeys { it !in known })
         }
@@ -115,13 +114,6 @@ object ProjectJson {
         // Also written without a chain when a newer version stored other master fields.
         if (project.masterChain.isNotEmpty() || "master" in project.unknown.nested) {
             put("master", buildJsonObject { if (project.masterChain.isNotEmpty()) put("chain", chainJson(project.masterChain)) })
-        }
-        project.loop?.let { loop ->
-            put("loop", buildJsonObject {
-                put("startFrames", loop.startFrames)
-                put("endFrames", loop.endFrames)
-                put("enabled", loop.enabled)
-            })
         }
         put("tracks", buildJsonArray { for (track in project.tracks) add(trackJson(track)) })
         project.recordTrack?.let { put("recordTrack", recordTrackJson(it)) }
@@ -369,7 +361,6 @@ object ProjectJson {
             sampleRate = json.getInt("sampleRate"),
             nextTrackNumber = json.optInt("nextTrackNumber", tracks.size + 1),
             metronome = parseMetronome(json.optObject("metronome")) ?: Metronome(),
-            loop = parseLoop(json.optObject("loop")),
             tracks = tracks.map { element -> parseTrack(JsonFields(element as JsonObject), version) },
             recordTrack = json.optObject("recordTrack")?.let { parseRecordTrack(it, version) },
             unknown = json.unknown(PROJECT_KEYS, PROJECT_NESTED)
@@ -425,12 +416,6 @@ object ProjectJson {
         seconds = (json?.optInt("seconds", PreRoll.DEFAULT_SECONDS) ?: PreRoll.DEFAULT_SECONDS)
             .coerceIn(PreRoll.MIN_SECONDS, PreRoll.MAX_SECONDS)
     )
-
-    private fun parseLoop(json: JsonFields?): PlaybackLoop? {
-        if (json == null || !json.has("startFrames") || !json.has("endFrames")) return null
-        val loop = PlaybackLoop(json.getLong("startFrames"), json.getLong("endFrames"), json.optBoolean("enabled", true))
-        return loop.takeIf { it.startFrames >= 0 && it.lengthFrames > 0 }
-    }
 
     private fun parseEnvelope(json: JsonArray?): List<VolumePoint> = VolumeEnvelope.sanitize(
         json.orEmpty().mapNotNull { element ->

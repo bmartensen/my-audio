@@ -33,7 +33,7 @@ object NativeAudio {
                              envelopes: Array<LongArray>, envelopeGains: Array<FloatArray>,
                              projectFrames: Long, targets: Array<String>): Boolean
 
-    /** Plays from [startFrame], or from the practice loop while it is active. */
+    /** Plays from [startFrame]. */
     external fun startPlayback(startFrame: Long, outputDeviceId: Int, bluetooth: Boolean): Boolean
 
     /**
@@ -89,9 +89,6 @@ object NativeAudio {
 
     /** Jumps a running playback to [frame]; ignored while recording. */
     external fun seekPlayback(frame: Long)
-
-    /** Practice loop of the playback, [start, end) in project frames; end <= start switches it off. */
-    external fun setLoop(start: Long, end: Long)
 
     /** Name, category and original description of every Airwindows effect, in catalog order. */
     external fun airwindowsCatalog(): Array<String>

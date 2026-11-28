@@ -110,7 +110,6 @@ class ProjectFormatTest {
         assertEquals(1f, track.volume)
         assertEquals(false, track.muted)
         assertEquals(false, track.solo)
-        assertEquals(null, project.loop)
         assertEquals(null, track.recordedMetronome)
         assertEquals(0L, track.countInFrames)
         assertEquals(null, track.referenceFileName)

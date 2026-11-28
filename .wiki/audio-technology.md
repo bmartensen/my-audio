@@ -14,7 +14,7 @@ Bluetooth music output has a one-second silent warmup shared by calibration/take
 
 Track processing prepares the mix before transport. The real-time callback reads prepared playback and adds the deterministic metronome. Android recording moves microphone frames through a four-second Oboe FIFO to a writer thread, finalizing the PCM16 WAV header at stop; dropped frames are logged. Live peak values are polled around every 50 ms. USB input selection uses one channel or a mono sum; references remain mono. Playback and mix exports are stereo.
 
-Record starts at project frame zero after any silent pre-roll/count-in. With metronome, the file includes a count-in before zero and its stored offset accounts for both count-in and latency. A separate sample-accurate practice loop affects playback only. Android background service/notification preserves transport until stop or interruption, which saves without automatic restart.
+Record starts at project frame zero after any silent pre-roll/count-in. With metronome, the file includes a count-in before zero and its stored offset accounts for both count-in and latency. Android background service/notification preserves transport until stop or interruption, which saves without automatic restart.
 
 ## Click and bleed removal
 

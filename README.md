@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/project.png" width="250" alt="Project with four tracks, practice loop and master">
+  <img src="docs/images/project.png" width="250" alt="Project with four tracks and master">
   &nbsp;
   <img src="docs/images/notes.png" width="250" alt="Project notes with highlighted chords">
   &nbsp;
@@ -31,7 +31,7 @@ My Audio captures musical ideas as multitrack sketches: record a melody, add a g
 
 - **Calibrated overdubbing** – existing tracks play while a new one records; the measured round-trip latency keeps takes aligned, even over the built-in speaker and microphone.
 - **Live effects** – hear yourself through a track's effects while recording; takes always stay dry and non-destructive.
-- **Mixing** – volume, pan/balance, volume envelopes, solo/mute and a practice loop; up to six effects per track and on the master, including 478 [Airwindows](https://www.airwindows.com/) effects with looping A/B previews.
+- **Mixing** – volume, pan/balance, volume envelopes, solo/mute; up to six effects per track and on the master, including 478 [Airwindows](https://www.airwindows.com/) effects with looping A/B previews.
 - **Practice tools** – metronome with count-in, silent pre-roll, guitar tuner and song notes with chord highlighting and teleprompter scrolling.
 - **Import and sharing** – MP3, Ogg and WAV import in mono or stereo; share an Ogg/Opus mix, aligned WAV stems or a complete project backup.
 - **Private by design** – no account, no network service, no tracking. English and German, light and dark themes.

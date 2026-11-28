@@ -130,9 +130,6 @@ class ProjectRepository(root: File) {
         update(projectId) { it.copy(masterChain = chain.take(EffectSlot.MAX_PER_CHAIN)) }
 
     @Synchronized
-    fun setLoop(projectId: Long, loop: PlaybackLoop?): Project? = update(projectId) { it.copy(loop = loop) }
-
-    @Synchronized
     fun setNotes(projectId: Long, notes: String): Project? = update(projectId) { it.copy(notes = notes) }
 
     @Synchronized

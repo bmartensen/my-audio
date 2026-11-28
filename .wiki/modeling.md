@@ -1,6 +1,6 @@
 # Modeling and architecture
 
-My Audio models a musical sketch as a project containing tracks, notes, a metronome, a playback loop and a master effect chain. Each track owns one recording/import and its processing parameters. Stopping a take saves a new track. There are no freely arranged clip segments or take lists: the model follows the direct recording workflow.
+My Audio models a musical sketch as a project containing tracks, notes, a metronome and a master effect chain. Each track owns one recording/import and its processing parameters. Stopping a take saves a new track. There are no freely arranged clip segments or take lists: the model follows the direct recording workflow.
 
 The typed Kotlin model in [Project.kt](../shared/src/commonMain/kotlin/com/martensening/my_audio/data/Project.kt) expresses `Project`, `Track`, `TrackEffects`, `EffectSlot` and `ChainEffect`. [Requirements](app-requirements.md) define behavior; the [data format](data-format.md) defines persistence.
 

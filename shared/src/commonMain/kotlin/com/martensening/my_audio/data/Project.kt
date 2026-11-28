@@ -302,14 +302,6 @@ data class RecordTrack(
 }
 
 /**
- * Practice loop: playback repeats project frames [startFrames, endFrames) while [enabled].
- * Recording always starts at the beginning and never loops.
- */
-data class PlaybackLoop(val startFrames: Long, val endFrames: Long, val enabled: Boolean = true) {
-    val lengthFrames get() = endFrames - startFrames
-}
-
-/**
  * Teleprompter for the notes: while Play or Record runs, the open notes glide down by one text
  * line every [secondsPerLine]. Start and stop never move the position, they only pause the motion.
  */
@@ -344,7 +336,6 @@ data class Project(
     val nextTrackNumber: Int = 1,
     val tracks: List<Track> = emptyList(),
     val metronome: Metronome = Metronome(),
-    val loop: PlaybackLoop? = null,
     /** One shared song sheet per project; whitespace preserves chord placement. */
     val notes: String = "",
     /** Text size of the notes in sp, kept per project. */
@@ -387,7 +378,4 @@ data class Project(
     /** Whether a chain holds an effect only a newer app version knows; it is kept but makes no sound here. */
     val hasNewerEffects get() = (tracks.map { it.effects.chain } + listOfNotNull(recordTrack?.effects?.chain) + listOf(masterChain))
         .any { chain -> chain.any { it.effect is ChainEffect.Unknown } }
-
-    /** The loop when it is switched on and still lies within the project. */
-    val activeLoop get() = loop?.takeIf { it.enabled && it.startFrames >= 0 && it.endFrames <= lengthFrames && it.lengthFrames > 0 }
 }

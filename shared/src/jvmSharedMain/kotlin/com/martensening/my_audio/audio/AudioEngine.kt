@@ -4,7 +4,6 @@ import com.martensening.my_audio.data.ChainEffect
 import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.Metronome
-import com.martensening.my_audio.data.PlaybackLoop
 import com.martensening.my_audio.data.Project
 import com.martensening.my_audio.data.ProjectRepository
 import com.martensening.my_audio.data.Track
@@ -198,7 +197,7 @@ object AudioEngine {
         NativeAudio.setMetronome(audible, metronome.bpm.toFloat(), metronome.volume)
     }
 
-    /** Plays from [startFrame], or from the practice loop while one is applied. */
+    /** Plays from [startFrame]. */
     suspend fun startPlayback(route: TransportRoute, startFrame: Long = 0): Boolean = lock.withLock {
         withContext(Dispatchers.Default) {
             NativeAudio.startPlayback(startFrame, route.outputId, route.outputBluetooth)
@@ -207,10 +206,6 @@ object AudioEngine {
 
     /** Continues a running playback at [frame]. */
     fun seekPlayback(frame: Long) = NativeAudio.seekPlayback(frame)
-
-    /** Practice loop for playback, also while it runs; null switches it off. */
-    fun applyLoop(loop: PlaybackLoop?) =
-        if (loop != null) NativeAudio.setLoop(loop.startFrames, loop.endFrames) else NativeAudio.setLoop(0, 0)
 
     /**
      * Writes exactly what Play would output (audible tracks with their effects, plus the click if

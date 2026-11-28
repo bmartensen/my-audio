@@ -92,10 +92,6 @@
     <string name="track_uncalibrated">Ohne Einmessung aufgenommen</string>
     <string name="track_solo">Solo</string>
     <string name="track_unsolo">Solo aus</string>
-    <string name="loop_toggle">Schleife ein/aus</string>
-    <string name="loop_none">Keine Schleife</string>
-    <string name="loop_off">Schleife aus</string>
-    <string name="loop_range">Schleife %1$s – %2$s</string>
     <string name="track_mute">Spur stummschalten</string>
     <string name="track_unmute">Stummschaltung aufheben</string>
 

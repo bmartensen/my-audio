@@ -11,8 +11,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.martensening.my_audio.ui.theme.RecordRed
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** Same fixed red playhead for track overview and envelope editor, in project frames. */
 internal fun DrawScope.drawPlaybackCursor(frame: Long, windowStart: Long, windowFrames: Long) {
@@ -33,4 +36,18 @@ internal fun DrawScope.drawStartMarker(frame: Long, windowStart: Long, windowFra
         lineTo(x, flag)
         close()
     }, color)
+}
+
+/** Half-width of the catch zone around a shown start marker: a tap this close removes the marker. */
+private val StartMarkerCatch = 16.dp
+
+/**
+ * The project frame a tap at [x] selects on a timeline [width] pixels wide showing [frames] frames. A tap within the
+ * catch zone of the shown [marker] returns zero, the unset marker, so the flag can be removed again.
+ */
+internal fun Density.tappedTimelineFrame(x: Float, width: Int, frames: Long, marker: Long?): Long {
+    if (width <= 0 || frames <= 0) return 0
+    val frame = (x.coerceIn(0f, width.toFloat()) / width * frames).roundToLong().coerceIn(0L, frames)
+    val markerX = marker?.let { it.coerceIn(0L, frames).toFloat() / frames * width } ?: return frame
+    return if (abs(x - markerX) <= StartMarkerCatch.toPx()) 0 else frame
 }

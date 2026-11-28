@@ -285,11 +285,6 @@ Java_com_martensening_my_1audio_audio_NativeAudio_airwindowsDisplay(JNIEnv *env,
     return toStringArray(env, myaudio::airwindowsDisplay(index, parameters));
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_martensening_my_1audio_audio_NativeAudio_setLoop(JNIEnv * /* env */, jobject /* this */, jlong start, jlong end) {
-    engine().setLoop(start, end);
-}
-
 // Effect preview (EffectPreview.h): independent of the transport, so it never disturbs the project mix.
 
 extern "C" JNIEXPORT jboolean JNICALL

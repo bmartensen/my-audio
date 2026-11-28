@@ -15,7 +15,6 @@
 #include "ProjectMix.h"
 #include "Wav.h"
 #include "VolumeEnvelope.h"
-#include "PlaybackLoop.h"
 #include "StreamWarmup.h"
 
 namespace myaudio {
@@ -43,7 +42,7 @@ public:
      */
     bool exportStems(const std::vector<TrackSource> &sources, int64_t projectFrames,
                      const std::vector<std::string> &targets);
-    /** Plays from [startFrame], or from the practice loop's start while it is active. */
+    /** Plays from [startFrame]. */
     bool startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth);
     /**
      * Records from project frame startFrame - countInFrames, so the count-in clicks precede the start. If
@@ -76,8 +75,6 @@ public:
     std::vector<float> renderPlayback();
     /** Jumps playback to a project frame; ignored while recording (a take runs on from its start). */
     void seekPlayback(int64_t frame);
-    /** Practice loop of the playback, [start, end) in project frames; end <= start switches it off. */
-    void setLoop(int64_t start, int64_t end) { mLoop.set(start, end); }
 
     oboe::DataCallbackResult onBothStreamsReady(const void *inputData, int numInputFrames,
                                                 void *outputData, int numOutputFrames) override;
@@ -98,8 +95,8 @@ private:
     oboe::Result openOutput(oboe::AudioStreamDataCallback *callback, int deviceId);
     /** Output with this engine as full-duplex callback plus the matching input; false after closing both. */
     bool openDuplex(int outputDeviceId, int inputDeviceId, bool handsFreeInput, InputChannel inputChannel);
-    /** Renders the output; [mixOnly] (optional) receives the mix without the click; [looping] applies the practice loop. */
-    void mix(float *output, int channels, int numFrames, float *mixOnly = nullptr, bool looping = false);
+    /** Renders the output; [mixOnly] (optional) receives the mix without the click. */
+    void mix(float *output, int channels, int numFrames, float *mixOnly = nullptr);
     void writerLoop();
     void closeStreams();
     bool waitForWarmup();
@@ -107,7 +104,6 @@ private:
 
     std::mutex mLock;
     StreamWarmup mWarmup;
-    PlaybackLoop mLoop;
     int mStartXruns = 0;
     // Rendered stereo project mix after the master stage, index = project frame.
     std::vector<float> mMixLeft;
