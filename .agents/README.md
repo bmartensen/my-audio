@@ -16,6 +16,6 @@ Claude Code adapters repeat the canonical `name` and `description`; update them 
 |---|---|---|
 | `start` | Reads policy, wiki, Git state and open issues; proposes a session focus | Implement anything or change issues |
 | `grill-me` | Investigates a named question, asks decision questions, records agreed outcomes in the wiki and opens issues for the work | Implement the decisions |
-| `wrap` | Reconciles wiki and code, verifies, commits to `develop` and pushes within the user's authorization | Commit to `main`, open release pull requests or override a no-commit/no-push instruction |
+| `wrap` | Reconciles wiki and code, verifies, commits to `develop` and pushes within the user's authorization | Commit to `main`, open pull requests into `main` or override a no-commit/no-push instruction |
 
 Discovery paths were verified against the client documentation on 2026-11-19: [Antigravity skills](https://antigravity.google/docs/skills), [Antigravity rules](https://antigravity.google/docs/rules), [Gemini CLI skills](https://geminicli.com/docs/cli/skills/), [Gemini CLI context](https://geminicli.com/docs/cli/gemini-md/), [Codex skills](https://developers.openai.com/codex/skills). Problems found in use become issues in the harness repository.

@@ -45,7 +45,6 @@ google-services.json
 .aws/
 .ssh/
 .claude/settings.local.json
-.claude/settings.json
 .codex/config.toml
 .gemini/settings.json
 .gemini/state.json

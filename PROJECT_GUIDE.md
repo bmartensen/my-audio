@@ -18,6 +18,10 @@ The harness labels are in `.wiki/repository-rules.md#issues`. Project labels, sy
 | `audio` | `5319e7` | Recording, playback, calibration and processing |
 | `effects` | `d93f0b` | Effects, library and preview |
 
+## Repository
+- Visibility: public. Branch protection: enforced as in `.wiki/repository-rules.md#repository-settings`.
+- Push owners: any, so forks work.
+
 ## Builds and Releases
 - Build, test, device and publishing commands: `.wiki/development.md`. Start with `build.ps1 -Target All -Check` to inspect prerequisites, then `build.ps1 -Target All -InstallTools` when installation is authorized; `Android`, `Windows` and `WindowsStore` targets are available separately.
 - The helpers discover JDK 21 and SDK paths; Python and Android Studio are optional.
