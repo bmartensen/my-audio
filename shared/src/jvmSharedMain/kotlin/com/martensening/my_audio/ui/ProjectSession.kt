@@ -123,6 +123,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     // Transport changes suspend; these main-thread flags ignore taps while one is in progress.
     private var starting = false
     private var stopping = false
+
+    /** A transport is starting or still finishing (saving the take, rendering the mix); new actions are refused. */
+    val transportBusy: Boolean get() = starting || stopping
     private var finishingPreview = false
     /** Undo and redo while the project is open; cleared when it is closed. */
     private val history = ProjectHistory()
@@ -371,7 +374,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             // An unmuted record track monitors the microphone through its chain; the take itself stays dry.
             val take = project.nextTake
             AudioEngine.setMonitor(take.effects.chain.takeUnless { take.muted }, take.volume, take.pan)
-            if (AudioEngine.startRecording(file, ProjectRepository.referenceFileFor(file), takeStart, countIn, route)) {
+            // A calibrated take must open on the path its latency was measured on.
+            val streamPath = if (latency != null) platform.streamPath(route) else 0
+            if (AudioEngine.startRecording(file, ProjectRepository.referenceFileFor(file), takeStart, countIn, route, streamPath)) {
                 recordingFile = file
                 recordingMetronome = project.metronome.takeIf { it.enabled }
                 recordingCountIn = countIn
@@ -395,7 +400,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 AudioEngine.setMonitor(null)
                 file.delete()
                 ProjectRepository.referenceFileFor(file).delete()
-                _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
+                val busy = NativeAudio.lastStartError() == NativeAudio.START_PATH_DIFFERS
+                _state.update { it.copy(errorMessage = if (busy) Res.string.audio_device_busy else Res.string.project_error_audio) }
             }
         }
     }
@@ -430,9 +436,18 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     /** Volume, pan and effects are re-rendered into the mix, never written to the take itself. */
     fun setTrackSettings(track: Track) = changeProject { repository.updateTrack(projectId, track) }
 
-    fun setMasterChain(chain: List<EffectSlot>) = changeProject { repository.setMasterChain(projectId, chain) }
+    /** The master chain and the playback volume after it, as one undoable step. */
+    fun setMaster(chain: List<EffectSlot>, volume: Float) = changeProject { repository.setMaster(projectId, chain, volume) }
 
     fun deleteTrack(track: Track) = changeProject { repository.deleteTrack(projectId, track.id) }
+
+    /** Saves the edited [track] and adds a copy with its own audio right below it, as one undoable step. */
+    fun duplicateTrack(track: Track) {
+        viewModelScope.launch {
+            val name = getString(Res.string.track_copy_name, track.name)
+            changeProject { repository.duplicateTrack(projectId, track, name) }
+        }
+    }
 
     /** Deletes only the audio of the last take; its settings stay as the empty record track for a retake. */
     fun deleteRecording(track: Track) = changeProject { repository.deleteRecording(projectId, track.id) }
@@ -582,6 +597,13 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         if (_state.value.mode == TransportMode.Playing || _state.value.mode == TransportMode.Recording) {
             viewModelScope.launch { stopTransport() }
         }
+    }
+
+    /** Another app took over audio for good (its playback, a call): stops and says why. */
+    fun stopForAudioFocus() {
+        if (_state.value.mode == TransportMode.Idle) return
+        _state.update { it.copy(errorMessage = Res.string.audio_focus_lost) }
+        stopTransportAsync()
     }
 
     /** Emergency service teardown still finalises the WAV and registers the take. */
@@ -766,8 +788,10 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                     break
                 }
                 if (!AudioEngine.isActive) {
-                    // Playback reached the end or a stream error ended the take. Stop in a separate
+                    // Playback reached the end or a stream error ended the transport. Stop in a separate
                     // coroutine, because stopTransport() cancels this monitor.
+                    val ended = !recording && AudioEngine.positionFrames >= (_state.value.project?.lengthFrames ?: 0L)
+                    if (!ended && !stopRequested) _state.update { it.copy(errorMessage = Res.string.audio_stream_lost) }
                     viewModelScope.launch { stopTransport() }
                     break
                 }
@@ -899,7 +923,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             latencyCalibrated = recordingCalibrated
         )
         Log.i(TAG, "Saved take ${track.name}: $frames frames, offset ${track.offsetFrames}, calibrated $recordingCalibrated")
-        // The record track's settings (or those inherited from the last take) come with it; it is unmuted.
+        // The record track's settings (or the defaults) come with it; it is unmuted.
         return repository.addTake(projectId, track)
     }
 

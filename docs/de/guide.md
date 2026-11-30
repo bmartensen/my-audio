@@ -96,7 +96,7 @@ Mit **Neue Spur** unter den Spuren bereitest du eine leere Aufnahmespur für den
 - **Effekte** (Wellensymbol) oder langer Druck öffnet ihre Einstellungen: Name, Effekte, Lautstärke und Panorama.
 - **Stumm** bedeutet bei der leeren Aufnahmespur: Das Mikrofon wird beim Aufnehmen nicht mitgehört. Hebst du die Stummschaltung auf, steht **Mithören** auf der Karte, und du hörst dich beim Aufnehmen durch ihre Effekte (siehe [Live mithören](#live-mithören)).
 
-Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann übernimmt die neue Spur Effekte und Eingangseinstellungen der letzten Aufnahme.
+Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann beginnt die neue Spur mit den Standardeinstellungen, ohne Effekte.
 
 ## Aufnehmen und Abspielen
 
@@ -113,7 +113,7 @@ Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlau
 
 <img class="shot" src="{{ '/images/track-settings.png' | relative_url }}" alt="Spur-Einstellungen">
 
-Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Der **Stift** benennt die Spur um. **Fertig** übernimmt, **Abbrechen** verwirft alle Änderungen.
+Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Der **Stift** benennt die Spur um, **Spur duplizieren** daneben legt nach einer Rückfrage eine Kopie mit denselben Aufnahmen und Einstellungen direkt darunter an. **Fertig** übernimmt, **Abbrechen** verwirft alle Änderungen.
 
 **Eingang**
 - **Metronom entfernen** – nur bei Takes, die mit hörbarem Klick aufgenommen wurden: rechnet den mitaufgenommenen Klick heraus.
@@ -129,7 +129,7 @@ Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. 
 - Tippen auf den **Namen** klappt den Effekt mit seinen Reglern auf.
 
 **Kanal**
-- **Lautstärke** von stumm bis +6 dB.
+- **Lautstärke** von −60 dB bis +6 dB, ganz links stumm.
 - **Panorama** (bei Stereo-Importen **Balance**) von L 100 bis R 100.
 
 ## Effekte am Beispiel Hall
@@ -187,6 +187,8 @@ My Audio kann dein Mikrofon in Echtzeit durch Effekte schicken, während du spie
 <img class="shot dialog" src="{{ '/images/master.png' | relative_url }}" alt="Master-Effekte">
 
 Der Master bearbeitet den ganzen Mix – mit derselben Effektkette wie eine Spur, aber ohne Eingang und Kanal. Danach folgt immer eine feste Endstufe: Lautheit auf −14 LUFS und ein Begrenzer bei −1 dBFS. So klingen geteilte Mixe gleich laut.
+
+**Lautstärke** regelt, wie laut die Spuren beim Abspielen und Aufnehmen klingen, etwa passend zum Mithören. Geteilte Mixe bleiben davon unberührt.
 
 ## Lautstärkeverlauf
 

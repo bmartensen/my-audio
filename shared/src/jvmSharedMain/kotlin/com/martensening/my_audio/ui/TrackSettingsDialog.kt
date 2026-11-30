@@ -56,12 +56,9 @@ import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.roundToInt
 
-/** Track gain range: silence up to +6 dB. */
-private const val MAX_TRACK_GAIN = 2f
-
 /** Formats a linear gain as dB, e.g. "+2 dB", "−6 dB", "−∞ dB". */
 fun formatGainDb(gain: Float): String {
-    if (gain <= 0.001f) return "−∞ dB"
+    if (gain <= 0f) return "−∞ dB"
     val db = (20 * log10(gain)).roundToInt()
     return when {
         db > 0 -> "+$db dB"
@@ -100,7 +97,9 @@ fun TrackSettingsDialog(
     onSave: (Track) -> Unit,
     onDismiss: () -> Unit,
     auditionSource: AuditionSource = SampleAuditionSource,
-    calibratedLatencyFrames: Long? = null
+    calibratedLatencyFrames: Long? = null,
+    /** Saves the edits like Done and adds a copy below; null hides the action (the empty record track). */
+    onDuplicate: ((Track) -> Unit)? = null
 ) {
     val audition = rememberEffectAudition(auditionSource)
     var name by rememberSaveable { mutableStateOf(track.name) }
@@ -116,6 +115,7 @@ fun TrackSettingsDialog(
     var latencyMs by rememberSaveable { mutableStateOf(framesToMs(track.latency)) }
     var offsetMs by rememberSaveable { mutableStateOf(framesToMs(track.shiftFrames)) }
     var timingExpanded by rememberSaveable { mutableStateOf(false) }
+    var confirmDuplicate by rememberSaveable { mutableStateOf(false) }
     // The empty record track (no audio yet) has no position to adjust.
     val hasAudio = track.fileName.isNotEmpty()
 
@@ -133,6 +133,27 @@ fun TrackSettingsDialog(
         normalize = NormalizeEffect(normalizeOn, normalizeDb),
         chain = chain
     )
+
+    fun edited() = timed(track).copy(name = name.trim().ifEmpty { track.name }, volume = volume, pan = pan,
+        effects = currentEffects())
+
+    // Asked first: the copy appears behind the dialog, so an accidental tap would go unnoticed.
+    if (confirmDuplicate && onDuplicate != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDuplicate = false },
+            text = { Text(stringResource(Res.string.track_duplicate_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDuplicate = false
+                    onDuplicate(edited())
+                    onDismiss()
+                }) { Text(stringResource(Res.string.action_duplicate)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDuplicate = false }) { Text(stringResource(Res.string.action_cancel)) }
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -153,6 +174,11 @@ fun TrackSettingsDialog(
                     Text(name, modifier = Modifier.weight(1f))
                     IconButton(onClick = { editingName = true }) {
                         Icon(painterResource(Res.drawable.ic_edit), contentDescription = stringResource(Res.string.track_rename))
+                    }
+                    if (onDuplicate != null) {
+                        IconButton(onClick = { confirmDuplicate = true }) {
+                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = stringResource(Res.string.track_duplicate))
+                        }
                     }
                 }
             }
@@ -235,14 +261,7 @@ fun TrackSettingsDialog(
                 EffectChainEditor(chain, onChange = { chain = it }, choices = choices, audition = audition, live = true)
 
                 SectionTitle(Res.string.track_section_channel)
-                ValueSlider(
-                    label = stringResource(Res.string.track_volume),
-                    valueText = formatGainDb(volume),
-                    value = volume,
-                    range = 0f..MAX_TRACK_GAIN,
-                    // Snap to unity gain so 0 dB is easy to hit again.
-                    onChange = { volume = if (abs(it - 1f) < 0.04f) 1f else it }
-                )
+                VolumeSlider(volume) { volume = it }
                 ValueSlider(
                     label = stringResource(if (track.channels == 2) Res.string.track_balance else Res.string.track_pan),
                     valueText = panText(pan),
@@ -255,8 +274,7 @@ fun TrackSettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(timed(track).copy(name = name.trim().ifEmpty { track.name }, volume = volume, pan = pan,
-                    effects = currentEffects()))
+                onSave(edited())
                 onDismiss()
             }) {
                 Text(stringResource(Res.string.action_done))
@@ -266,16 +284,18 @@ fun TrackSettingsDialog(
     )
 }
 
-/** Effect chain on the whole mix; the fixed loudness and limiter stage follows it. */
+/** Effect chain on the whole mix, followed by the fixed loudness and limiter stage and the playback volume. */
 @Composable
 fun MasterSettingsDialog(
     chain: List<EffectSlot>,
+    volume: Float,
     choices: List<EffectChoice>,
-    onSave: (List<EffectSlot>) -> Unit,
+    onSave: (List<EffectSlot>, Float) -> Unit,
     onDismiss: () -> Unit,
     auditionSource: AuditionSource = SampleAuditionSource
 ) {
     var edited by remember { mutableStateOf(chain) }
+    var editedVolume by remember { mutableStateOf(volume) }
     val audition = rememberEffectAudition(auditionSource)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -285,11 +305,12 @@ fun MasterSettingsDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 EffectChainEditor(edited, onChange = { edited = it }, choices = choices, audition = audition)
+                VolumeSlider(editedVolume) { editedVolume = it }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(edited)
+                onSave(edited, editedVolume)
                 onDismiss()
             }) {
                 Text(stringResource(Res.string.action_done))
@@ -437,6 +458,16 @@ internal fun ValueSlider(
         )
     }
 }
+
+/** Track or master volume: a slider in dB from −∞ to +6 dB over a stored linear [gain]. */
+@Composable
+internal fun VolumeSlider(gain: Float, onChange: (Float) -> Unit) = ValueSlider(
+    label = stringResource(Res.string.track_volume),
+    valueText = formatGainDb(gain),
+    value = VolumeScale.position(gain),
+    range = VolumeScale.range,
+    onChange = { onChange(VolumeScale.gain(it)) }
+)
 
 private const val MAX_LATENCY_MS = 1_000
 private const val MAX_OFFSET_MS = 10_000

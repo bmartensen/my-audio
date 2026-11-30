@@ -32,7 +32,8 @@ class CalibrationStore(context: Context) {
                     sessions = getInt("sessions"),
                     xruns = getInt("xruns"),
                     mmap = getBoolean("mmap"),
-                    measuredAtMillis = getLong("measuredAtMillis")
+                    measuredAtMillis = getLong("measuredAtMillis"),
+                    exclusive = if (has("exclusive")) getBoolean("exclusive") else null
                 )
             }
         }.getOrNull()?.takeIf { it.isStable(route.maxSpreadMs) }
@@ -60,6 +61,7 @@ class CalibrationStore(context: Context) {
             .put("xruns", result.xruns)
             .put("mmap", result.mmap)
             .put("measuredAtMillis", result.measuredAtMillis)
+            .put("exclusive", result.exclusive)
         preferences.edit { putString(key, json.toString()) }
     }
 

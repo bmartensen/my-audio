@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-Builds the debug APK, installs it and starts My Audio on the emulator or a connected phone.
+Builds the debug APK, installs it and starts My Audio (Debug) on the emulator or a connected phone.
+The debug app has its own application ID, so it installs next to a release app and never touches its projects.
 
 .DESCRIPTION
 Target selection: -Device <serial> wins; otherwise -Target phone|emulator; otherwise (auto) a connected
@@ -24,7 +25,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $taskRepo = Split-Path $PSScriptRoot -Parent
-$taskPackage = 'com.martensening.my_audio'
+$taskPackage = 'com.martensening.my_audio_debug'
 . (Join-Path $PSScriptRoot 'dev_environment.ps1')
 $taskSdk = Get-DevSdk $taskRepo ''
 $taskAdb = Join-Path $taskSdk 'platform-tools/adb.exe'
@@ -73,7 +74,7 @@ try {
     & $taskAdb -s $Device logcat -c
     # SINGLE_TOP: if the system relaunches the app first (it does right after an update), the
     # intent still reaches the running activity via onNewIntent.
-    & $taskAdb -s $Device shell am start -S -W -f 0x20000000 -n "$taskPackage/.MainActivity" -e debugRequestId $taskToken -e debugScreen $Screen
+    & $taskAdb -s $Device shell am start -S -W -f 0x20000000 -n "$taskPackage/com.martensening.my_audio.MainActivity" -e debugRequestId $taskToken -e debugScreen $Screen
     if ($LASTEXITCODE -ne 0) { throw 'Launch failed.' }
     $taskDeadline = [DateTime]::UtcNow.AddSeconds(20)
     $taskReady = $false

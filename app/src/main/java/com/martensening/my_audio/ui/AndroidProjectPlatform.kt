@@ -60,6 +60,9 @@ class AndroidProjectPlatform(private val application: Application) : ProjectPlat
             (it.latencyMs * NativeAudio.SAMPLE_RATE / 1000.0).roundToLong()
         }
 
+    override fun streamPath(route: TransportRoute): Int =
+        (route as? AudioDeviceRoute)?.let(calibrationStore::load)?.streamPath ?: 0
+
     override suspend fun startRouting(route: TransportRoute) = devices.startRouting(route as AudioDeviceRoute)
 
     override fun stopRouting() = devices.stopRouting()

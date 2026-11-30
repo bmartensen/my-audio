@@ -131,7 +131,8 @@ fun ProjectContent(
     var editingNotes by rememberSaveable(projectId) { mutableStateOf(false) }
     var editingSettings by rememberSaveable { mutableStateOf(false) }
     val notesState = rememberSaveableStateHolder()
-    KeepScreenOn(notesVisible || state.tunerOpen)
+    // A running transport also keeps the screen on, so the device does not throttle a take while it is locked.
+    KeepScreenOn(notesVisible || state.tunerOpen || state.mode != TransportMode.Idle || state.preparingTransport)
 
     LaunchedEffect(Unit) { viewModel.onEnter() }
     LaunchedEffect(autoRecord) {
@@ -320,6 +321,7 @@ fun ProjectContent(
             track = track,
             choices = effectChoices,
             onSave = viewModel::setTrackSettings,
+            onDuplicate = viewModel::duplicateTrack,
             calibratedLatencyFrames = state.latencyFrames,
             onDismiss = { editingTrack = null },
             auditionSource = remember(track.id) { viewModel.trackAuditionSource(track.id) }
@@ -339,8 +341,9 @@ fun ProjectContent(
     if (editingMaster && project != null) {
         MasterSettingsDialog(
             chain = project.masterChain,
+            volume = project.masterVolume,
             choices = effectChoices,
-            onSave = { viewModel.setMasterChain(it) },
+            onSave = { chain, volume -> viewModel.setMaster(chain, volume) },
             onDismiss = { editingMaster = false },
             auditionSource = remember { viewModel.masterAuditionSource() }
         )
@@ -402,7 +405,7 @@ private fun TrackList(
         val playhead = state.positionFrames.takeIf { state.mode == TransportMode.Playing }
         // Warning, master, tracks: the master stays in view however many tracks follow.
         if (project.tracks.isNotEmpty() && state.mode != TransportMode.Recording && state.preRollMillis == null) {
-            item(key = "master") { MasterCard(project.masterChain, editable, onEditMaster) }
+            item(key = "master") { MasterCard(project.masterChain, project.masterVolume, editable, onEditMaster) }
         }
         items(project.tracks, key = { it.id }) { track ->
             TrackCard(
@@ -749,7 +752,7 @@ private fun ActiveEffectsLine(chain: List<EffectSlot>) {
 
 /** The master channel: its effect chain at a glance; a tap or long press opens it. */
 @Composable
-private fun MasterCard(chain: List<EffectSlot>, editable: Boolean, onEdit: () -> Unit) {
+private fun MasterCard(chain: List<EffectSlot>, volume: Float, editable: Boolean, onEdit: () -> Unit) {
     val active = chain.filter { it.audible }
     PanelCard(
         modifier = Modifier
@@ -764,8 +767,17 @@ private fun MasterCard(chain: List<EffectSlot>, editable: Boolean, onEdit: () ->
             Text(
                 stringResource(Res.string.master_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(end = 16.dp)
+                modifier = Modifier.padding(end = if (volume == 1f) 16.dp else 8.dp)
             )
+            // Like a track card, the level shows only when it differs from 0 dB.
+            if (volume != 1f) {
+                Text(
+                    formatGainDb(volume),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 16.dp)
+                )
+            }
             Text(
                 text = if (active.isEmpty()) stringResource(Res.string.effect_chain_empty)
                 else active.map { it.effect.displayName() }.joinToString(" · "),

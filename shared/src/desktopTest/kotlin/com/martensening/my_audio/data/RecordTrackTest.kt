@@ -50,17 +50,17 @@ class RecordTrackTest {
     }
 
     @Test
-    fun recordingAfterATakeAddsATrackWithItsEffectsButStartsMuted() {
+    fun recordingAfterATakeStartsFromTheDefaultsAgain() {
         var project = repository.create("Demo", 48000, 1)
         project = repository.updateRecordTrack(project.id, RecordTrack(volume = 0.5f, pan = -1f, effects = TrackEffects(chain = chain)))!!
         project = repository.addTake(project.id, take(project))!!
-        val next = project.nextTake
-        assertEquals(chain, next.effects.chain)
-        assertEquals(RecordTrack(effects = next.effects), next)
+        // The reverb of the first take is not passed on to an unrelated next instrument.
+        assertEquals(RecordTrack(), project.nextTake)
         project = repository.addTake(project.id, take(project))!!
         assertEquals(listOf("Track 1", "Track 2"), project.tracks.map { it.name })
-        assertEquals(chain, project.tracks[1].effects.chain)
+        assertTrue(project.tracks[1].effects.chain.isEmpty())
         assertEquals(1f, project.tracks[1].volume)
+        assertEquals(0f, project.tracks[1].pan)
         assertFalse(project.tracks[1].muted)
     }
 
@@ -80,8 +80,8 @@ class RecordTrackTest {
         assertTrue(tracksDir.listFiles().orEmpty().isEmpty())
         val kept = project.recordTrack!!
         assertEquals(RecordTrack.keepingSettingsOf(track), kept)
-        // The take had been unmuted; that stays until changed or reset.
-        assertFalse(kept.muted)
+        // Saving unmuted the take, but its record track was muted, so the retake is not monitored.
+        assertTrue(kept.muted)
         assertFalse(kept.isPristine)
         assertEquals(project, repository.load(project.id))
 
@@ -89,6 +89,72 @@ class RecordTrackTest {
         assertEquals("Gitarre", project.tracks.single().name)
         assertEquals(0.4f, project.tracks.single().volume)
         assertEquals(chain, project.tracks.single().effects.chain)
+    }
+
+    @Test
+    fun deletingTheRecordingRestoresTheMuteStateFromBeforeTheTake() {
+        var project = repository.create("Demo", 48000, 1)
+        project = repository.updateRecordTrack(project.id, RecordTrack(muted = false))!!
+        project = repository.addTake(project.id, take(project))!!
+        val monitored = project.tracks.single()
+        assertEquals(false, monitored.recordedMuted)
+        // The field survives saving, so deletion works after reopening the project too.
+        assertEquals(project, repository.load(project.id))
+        // Muting the take afterwards does not change what the record track was.
+        project = repository.updateTrack(project.id, monitored.copy(muted = true))!!
+        project = repository.deleteRecording(project.id, monitored.id)!!
+        assertFalse(project.recordTrack!!.muted)
+
+        project = repository.addTake(project.id, take(project))!!
+        project = repository.deleteRecording(project.id, project.tracks.single().id)!!
+        assertFalse(project.recordTrack!!.muted)
+        project = repository.updateRecordTrack(project.id, project.recordTrack!!.copy(muted = true))!!
+        project = repository.addTake(project.id, take(project))!!
+        assertEquals(true, project.tracks.single().recordedMuted)
+        project = repository.deleteRecording(project.id, project.tracks.single().id)!!
+        assertTrue(project.recordTrack!!.muted)
+    }
+
+    @Test
+    fun aTakeFromBeforeTheMuteFieldKeepsItsOwnStateOnDeletion() {
+        var project = repository.create("Demo", 48000, 1)
+        project = repository.addTake(project.id, take(project))!!
+        val old = project.tracks.single().copy(recordedMuted = null)
+        project = repository.updateTrack(project.id, old)!!
+        project = repository.deleteRecording(project.id, old.id)!!
+        assertFalse(project.recordTrack!!.muted)
+    }
+
+    @Test
+    fun duplicatingCopiesAudioAndSettingsBelowTheOriginal() {
+        var project = repository.create("Demo", 48000, 1)
+        project = repository.updateRecordTrack(project.id, RecordTrack(name = "Gesang", effects = TrackEffects(chain = chain)))!!
+        project = repository.addTake(project.id, take(project))!!
+        project = repository.addTake(project.id, take(project))!!
+        val audio = repository.trackFile(project.id, project.tracks.first())
+        val original = project.tracks.first().copy(referenceFileName = ProjectRepository.referenceFileFor(audio).name)
+        project = repository.updateTrack(project.id, original)!!
+        audio.writeBytes(ByteArray(100) { it.toByte() })
+        repository.cleanCacheFile(project.id, original).writeBytes(ByteArray(10))
+        val edited = original.copy(volume = 0.5f, pan = -0.5f)
+
+        project = repository.duplicateTrack(project.id, edited, "Gesang (Kopie)", nowMillis = 42)!!
+        assertEquals(3, project.tracks.size)
+        assertEquals(edited, project.tracks[0])
+        val copy = project.tracks[1]
+        assertEquals("Gesang (Kopie)", copy.name)
+        assertEquals(edited.copy(id = copy.id, name = copy.name, fileName = copy.fileName,
+            referenceFileName = copy.referenceFileName, createdAtMillis = 42), copy)
+        assertTrue(copy.id != original.id && copy.fileName != original.fileName)
+        // Own files: deleting one track never takes the other's audio, reference or cleaned take with it.
+        assertTrue(audio.readBytes().contentEquals(repository.trackFile(project.id, copy).readBytes()))
+        assertTrue(repository.referenceFile(project.id, copy)!!.isFile)
+        assertTrue(repository.cleanCacheFile(project.id, copy).isFile)
+        assertEquals(project, repository.load(project.id))
+        project = repository.deleteTrack(project.id, original.id)!!
+        repository.deleteOrphanedFiles(project.id)
+        assertTrue(repository.trackFile(project.id, copy).isFile)
+        assertTrue(repository.referenceFile(project.id, copy)!!.isFile)
     }
 
     @Test
@@ -147,7 +213,7 @@ class RecordTrackTest {
         assertTrue(audio.isFile)
         assertTrue(reference.isFile)
         assertEquals(project, repository.load(project.id))
-        assertEquals(chain, project.nextTake.effects.chain)
+        assertEquals(RecordTrack(), project.nextTake)
         project = repository.addEmptyTrack(project.id)!!
         assertEquals(RecordTrack(), project.recordTrack)
         // Its effects are its own, not inherited from the take before it.

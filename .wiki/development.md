@@ -83,13 +83,13 @@ Only run installation/device commands when authorized for that device. Replaceme
 .\tools\native_tests.ps1 -Test stereo_mix -Device <serial>
 ```
 
-The launch helper waits for the token-specific `Ready` marker under `MyAudioDebug` and reports AndroidRuntime failures. Native tests compile through the pinned NDK and run in `/data/local/tmp`, without changing app projects. Effect tests compile the large Airwindows catalogue. Latency measurements need real hardware; emulator audio timing says nothing about real devices.
+The launch helper waits for the token-specific `Ready` marker under `MyAudioDebug` and reports AndroidRuntime failures. The debug app also takes test commands over adb, answered under the same tag with a state line (transport, tracks, record track, message): `adb shell am broadcast -n com.martensening.my_audio_debug/com.martensening.my_audio.debug.DebugCommandReceiver --es cmd <command>` with `state`, `record`, `stop`, `live --ez on true|false`, `new-track` and `delete-take`. They exist only in the debug source set. Each take logs its stream path, input backlog, xruns and dropped frames under `MyAudioEngine` (`Take start`, `Take stop`). Native tests compile through the pinned NDK and run in `/data/local/tmp`, without changing app projects. Effect tests compile the large Airwindows catalogue. Latency measurements need real hardware; emulator audio timing says nothing about real devices.
 
 Native tests cover envelopes, sample-accurate loops, EQ/compression/pan, BS.1770 loudness, limiting, warmup boundaries, bleed removal, stereo compatibility and effect catalogue defaults. Logcat tags include `MyAudioProject`, `MyAudioEngine`, `MyAudioService`, `MyAudioCalibration` and `MyAudioPreview`.
 
 ### UI refinement and release candidates
 
-1. Iterate on layout and interaction with debug builds in the emulator. Rebuild and replace the debug app there without incrementing the release version for each visual adjustment. Check screenshots with representative multitrack projects, portrait/landscape, light/dark themes and relevant navigation modes. Keep destructive actions to disposable demo data.
+1. Iterate on layout and interaction with debug builds in the emulator or as the debug app on the contributor's phone. Rebuild and replace the debug app there without incrementing the release version for each visual adjustment. Check screenshots with representative multitrack projects, portrait/landscape, light/dark themes and relevant navigation modes. Keep destructive actions to disposable demo data.
 2. Prepare a release candidate with the next shared versionName/versionCode and build the Android release APK and Windows installer. Preserve every previously distributed package; further changes after a candidate has been installed require a new version.
 3. Install the release build as an update on the contributor's connected smartphone when they ask for it. Any contributor's compatible phone can serve this role; select the intended device explicitly, no model or serial is a prerequisite. Use the contributor's configured signing identity, verify update compatibility and preserve their projects. Never substitute a debug installation over their release app.
 
@@ -112,7 +112,7 @@ Shared app resources live under `shared/src/commonMain/composeResources`. Airwin
 
 ## Android development
 
-Iterate with debug builds in the emulator, then install the release build as an update on the contributor's connected smartphone ([UI refinement and release candidates](#ui-refinement-and-release-candidates)). A Pixel is not required.
+Iterate with debug builds in the emulator or, next to the installed release, on the contributor's smartphone; install the release build as an update only for a release candidate ([UI refinement and release candidates](#ui-refinement-and-release-candidates)). A Pixel is not required.
 
 ```powershell
 .\build.ps1 -Target Android
@@ -123,7 +123,9 @@ Iterate with debug builds in the emulator, then install the release build as an 
 
 Gradle generates a local debug keystore when needed. No release credentials or expected-certificate fingerprint are required. The direct Gradle artifact is `app/build/outputs/apk/debug/app-debug.apk`.
 
-Debug and release share `com.martensening.my_audio`. A debug APK cannot replace an installed APK signed by a different key. Prefer a separate emulator/test device. Never automatically uninstall the installed app or change its application ID to bypass the mismatch: uninstalling can destroy local projects. Back up projects before any deliberate uninstall.
+Debug builds are the separate app `com.martensening.my_audio_debug`, shown as "My Audio (Debug)", with version suffix `-debug`. It installs next to the release app (`com.martensening.my_audio`) and is debuggable (Kotlin and native, logcat). It has its own projects, calibration, effect library and settings: bring projects over as a project backup (share it from the release app, import it on Home) and calibrate once. Never uninstall the release app or install a debug build over it: uninstalling deletes its projects.
+
+`tools/debug_launch.ps1 -Target phone` builds, installs and starts it ([launch helper](#device-checks)).
 
 ## Optional developer-owned Android signing
 

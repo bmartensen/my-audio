@@ -28,6 +28,8 @@ struct SessionResult {
     bool inputMMap = false;
     int framesPerBurst = 0;
     int outputBufferFrames = 0;
+    bool outputExclusive = false;
+    bool inputExclusive = false;
 };
 
 /**

@@ -22,8 +22,12 @@ object AudioEngine {
     private val lock = Mutex()
     private var preparedMix: Triple<Long, List<Track>, List<EffectSlot>>? = null
 
-    /** Renders the mix of the audible tracks (solo, else unmuted) unless the same tracks are already prepared. */
+    /**
+     * Renders the mix of the audible tracks (solo, else unmuted) unless the same tracks are already prepared, and
+     * sets the project's master volume for playback.
+     */
     suspend fun prepare(project: Project, repository: ProjectRepository) = lock.withLock {
+        NativeAudio.setMasterVolume(project.masterVolume)
         val key = Triple(project.id, project.tracks, project.masterChain)
         if (preparedMix == key) return@withLock
         withContext(Dispatchers.Default) {
@@ -238,13 +242,13 @@ object AudioEngine {
      * [referenceFile] for the bleed removal.
      */
     suspend fun startRecording(file: File, referenceFile: File, startFrame: Long, countInFrames: Long,
-                               route: TransportRoute): Boolean =
+                               route: TransportRoute, streamPath: Int = 0): Boolean =
         lock.withLock {
             if (!route.ready) return@withLock false
             withContext(Dispatchers.Default) {
                 NativeAudio.startRecording(file.absolutePath, referenceFile.absolutePath, startFrame, countInFrames,
                     route.outputId, route.inputId, route.communication, route.bluetooth,
-                    route.inputChannel?.code ?: InputChannel.DEVICE_CODE)
+                    route.inputChannel?.code ?: InputChannel.DEVICE_CODE, streamPath)
             }
         }
 

@@ -74,7 +74,10 @@ class AudioTransportService : Service() {
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setOnAudioFocusChangeListener({ change ->
-                    if (change < 0) session?.stopTransportAsync()
+                    // Only a lasting loss stops: another app's playback or a call. Short interruptions (an
+                    // assistant, a navigation prompt) pass, and ducking is done by the system.
+                    val call = audio.mode != AudioManager.MODE_NORMAL
+                    if (change == AudioManager.AUDIOFOCUS_LOSS || (change < 0 && call)) session?.stopForAudioFocus()
                 }, Handler(Looper.getMainLooper()))
                 .build()
             focus = focusRequest

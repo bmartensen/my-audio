@@ -32,8 +32,11 @@
     <string name="audio_recording_uncalibrated">Nicht eingemessen: Take ohne Latenzausgleich.</string>
     <string name="audio_not_calibrated">Für diese Geräte noch nicht eingemessen</string>
     <string name="audio_choose_output">Unter Einstellungen → Audio ein Wiedergabegerät wählen.</string>
-    <string name="audio_route_changed">Die Audiogeräte haben sich geändert. Wiedergabe oder Aufnahme wurde gestoppt. Prüfe die Geräteauswahl und Einmessung.</string>
-    <string name="audio_recording_dropouts">Es gab Audio-Aussetzer. Die Aufnahme wurde gestoppt und gespeichert. Vor Verwendung das Timing dieses Takes prüfen.</string>
+    <string name="audio_route_changed">Gestoppt: Audiogeräte geändert.</string>
+    <string name="audio_recording_dropouts">Gestoppt: Audio-Aussetzer.</string>
+    <string name="audio_stream_lost">Gestoppt: Audioverbindung getrennt.</string>
+    <string name="audio_focus_lost">Gestoppt: Andere App spielt Audio.</string>
+    <string name="audio_device_busy">Audiogerät belegt. Erneut versuchen.</string>
 
     <string name="calibration_instruction_speaker">Telefon frei hinlegen, für Ruhe sorgen und die Medienlautstärke auf etwa zwei Drittel stellen.</string>
     <string name="calibration_instruction_devices">Wiedergabegerät dicht an das Mikrofon halten, für Ruhe sorgen und die Lautstärke gut hörbar einstellen.</string>
@@ -143,6 +146,10 @@
     <string name="metronome_during_playback">Auch bei Wiedergabe</string>
     <string name="metronome_during_playback_summary">Sonst ist der Klick nur während der Aufnahme zu hören.</string>
     <string name="track_rename">Spur umbenennen</string>
+    <string name="track_duplicate">Spur duplizieren</string>
+    <string name="track_duplicate_confirm">Spur duplizieren?</string>
+    <string name="action_duplicate">Duplizieren</string>
+    <string name="track_copy_name">%1$s (Kopie)</string>
     <string name="effect_reverb_room">Raum</string>
     <string name="reverb_preset_custom">Benutzerdefiniert</string>
     <string name="project_count_in">Einzählen: %1$d von %2$d</string>

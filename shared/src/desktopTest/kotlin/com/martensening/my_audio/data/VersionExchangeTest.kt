@@ -186,13 +186,15 @@ class VersionExchangeTest {
     fun newFieldsAloneDoNotRaiseTheVersion() {
         val simple = Project(
             1, "Demo", 1, 48000,
-            tracks = listOf(Track(2, "A", "2.wav", 0, 48000, createdAtMillis = 2, latencyCalibrated = false)),
-            recordTrack = RecordTrack(name = "B", muted = false, solo = true)
+            tracks = listOf(Track(2, "A", "2.wav", 0, 48000, createdAtMillis = 2, latencyCalibrated = false, recordedMuted = false)),
+            recordTrack = RecordTrack(name = "B", muted = false, solo = true),
+            masterVolume = 0.25f
         )
         val text = ProjectJson.encode(simple)
         assertEquals(1, ProjectJson.formatVersion(text))
         assertEquals(simple, ProjectJson.decode(text))
-        assertEquals(simple.copy(recordTrack = null, tracks = simple.tracks.map { it.copy(latencyCalibrated = true) }), ReleasedReader086.decode(text))
+        assertEquals(simple.copy(recordTrack = null, masterVolume = 1f,
+            tracks = simple.tracks.map { it.copy(latencyCalibrated = true, recordedMuted = null) }), ReleasedReader086.decode(text))
         // A chain on the record track needs version 3, so this reader parses it as a chain.
         val withChain = simple.copy(recordTrack = simple.recordTrack!!.copy(effects = TrackEffects(chain = listOf(EffectSlot(ChainEffect.Reverb())))))
         assertEquals(3, ProjectJson.formatVersion(ProjectJson.encode(withChain)))

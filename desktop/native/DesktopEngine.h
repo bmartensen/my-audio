@@ -12,6 +12,7 @@
 #include "InputChannel.h"
 #include "LiveChain.h"
 #include "ProjectMix.h"
+#include "StreamPath.h"
 #include "Wav.h"
 
 namespace myaudio {
@@ -67,7 +68,7 @@ public:
     bool startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth);
     bool startRecording(const std::string &path, const std::string &referencePath, int64_t startFrame, int64_t countInFrames,
                         int outputDeviceId, int inputDeviceId, bool handsFreeInput, bool bluetooth,
-                        InputChannel inputChannel);
+                        InputChannel inputChannel, StreamPath streamPath);
     /** Live audition: microphone through the monitor chain to the output, nothing played or recorded. */
     bool startMonitoring(int outputDeviceId, int inputDeviceId, bool handsFreeInput, bool bluetooth,
                          InputChannel inputChannel);
@@ -79,7 +80,11 @@ public:
     int64_t positionFrames() const { return mPosition.load(std::memory_order_relaxed); }
     bool isActive() const { return mActive.load(std::memory_order_relaxed); }
     float takeInputPeak() { return mInputPeak.exchange(0.0f, std::memory_order_relaxed); }
+    /** Windows has no fast path to compare, so a start fails only as such. */
+    int lastStartError() const { return kTransportStartFailed; }
     void setMetronome(bool enabled, float bpm, float volume);
+    /** Playback level of the mix (master volume, linear); the click and the monitored input keep their level. */
+    void setMasterVolume(float volume);
     std::vector<float> renderPlayback();
     void seekPlayback(int64_t frame);
 
@@ -93,7 +98,7 @@ private:
     /** [inputChannel] other than Device opens the microphone in stereo and records that channel. */
     bool openDevice(bool duplex, InputChannel inputChannel = InputChannel::Device);
     void closeDevice();
-    void mix(float *output, int channels, int numFrames, float *mixOnly);
+    void mix(float *output, int channels, int numFrames, float volume, float *mixOnly);
     void writerLoop();
     int64_t mixFrames() const { return static_cast<int64_t>(mMixLeft.size()); }
 
@@ -114,6 +119,7 @@ private:
     std::atomic<bool> mMetronomeEnabled{false};
     std::atomic<float> mMetronomeBpm{120.0f};
     std::atomic<float> mMetronomeGain{0.15f};
+    std::atomic<float> mMasterVolume{1.0f};
 
     std::unique_ptr<SpscFifo> mFifo;
     std::unique_ptr<SpscFifo> mReferenceFifo;  // null when nothing is played

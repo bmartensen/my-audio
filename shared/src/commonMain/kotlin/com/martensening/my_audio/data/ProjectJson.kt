@@ -40,12 +40,12 @@ object ProjectJson {
         "notesScroll" to setOf("enabled", "secondsPerLine"),
         "preRoll" to setOf("enabled", "seconds"),
         "metronome" to METRONOME_KEYS,
-        "master" to setOf("chain")
+        "master" to setOf("chain", "volume")
     )
     private val TRACK_KEYS = setOf(
         "id", "name", "fileName", "channels", "offsetFrames", "lengthFrames", "volume", "muted", "solo", "pan",
         "createdAtMillis", "recordedMetronome", "countInFrames", "referenceFileName", "effects", "volumeEnvelope",
-        "latencyCalibrated", "latencyFrames", "shiftFrames"
+        "latencyCalibrated", "latencyFrames", "shiftFrames", "recordedMuted"
     )
     private val TRACK_NESTED = mapOf("recordedMetronome" to METRONOME_KEYS)
     private val RECORD_TRACK_KEYS = setOf("name", "volume", "muted", "solo", "pan", "effects", "volumeEnvelope")
@@ -112,8 +112,13 @@ object ProjectJson {
         put("nextTrackNumber", project.nextTrackNumber)
         put("metronome", metronomeJson(project.metronome))
         // Also written without a chain when a newer version stored other master fields.
-        if (project.masterChain.isNotEmpty() || "master" in project.unknown.nested) {
-            put("master", buildJsonObject { if (project.masterChain.isNotEmpty()) put("chain", chainJson(project.masterChain)) })
+        // The volume (optional, 0.11.6) needs no format version: older versions keep it as an unknown master field.
+        val masterVolume = project.masterVolume != 1f
+        if (project.masterChain.isNotEmpty() || masterVolume || "master" in project.unknown.nested) {
+            put("master", buildJsonObject {
+                if (project.masterChain.isNotEmpty()) put("chain", chainJson(project.masterChain))
+                if (masterVolume) put("volume", project.masterVolume.toDouble())
+            })
         }
         put("tracks", buildJsonArray { for (track in project.tracks) add(trackJson(track)) })
         project.recordTrack?.let { put("recordTrack", recordTrackJson(it)) }
@@ -139,6 +144,8 @@ object ProjectJson {
         // Both optional (0.11): offsetFrames stays the effective position, so older versions play the track right.
         track.latencyFrames?.let { put("latencyFrames", it) }
         if (track.shiftFrames != 0L) put("shiftFrames", track.shiftFrames)
+        // Optional (0.11.6): written for new takes only; absent keeps the track's own Mute state on deletion.
+        track.recordedMuted?.let { put("recordedMuted", it) }
         put("effects", effectsJson(track.effects))
         put("volumeEnvelope", envelopeJson(track.volumeEnvelope))
     }.with(track.unknown)
@@ -341,6 +348,9 @@ object ProjectJson {
         )
     }
 
+    private fun parseVolume(json: JsonFields?) =
+        json?.optDouble("volume", 1.0)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(0f, Project.MAX_VOLUME) ?: 1f
+
     private fun parsePan(json: JsonFields) =
         json.optDouble("pan", 0.0).toFloat().takeUnless { it.isNaN() }?.coerceIn(-1f, 1f) ?: 0f
 
@@ -350,6 +360,7 @@ object ProjectJson {
         val tracks = json.getArray("tracks")
         return Project(
             masterChain = if (version >= 3) parseChain(json.optObject("master")?.optArray("chain")) else emptyList(),
+            masterVolume = parseVolume(json.optObject("master")),
             id = json.getLong("id"),
             name = json.getString("name"),
             notes = json.optString("notes", ""),
@@ -387,6 +398,7 @@ object ProjectJson {
         latencyCalibrated = track.optBoolean("latencyCalibrated", true),
         latencyFrames = if (track.has("latencyFrames")) track.optLong("latencyFrames", 0L).coerceAtLeast(0) else null,
         shiftFrames = track.optLong("shiftFrames", 0L),
+        recordedMuted = if (track.has("recordedMuted")) track.optBoolean("recordedMuted", true) else null,
         unknown = track.unknown(TRACK_KEYS, TRACK_NESTED)
     )
 

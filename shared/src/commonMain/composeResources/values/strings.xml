@@ -33,8 +33,11 @@
     <string name="audio_recording_uncalibrated">Not calibrated: take without latency compensation.</string>
     <string name="audio_not_calibrated">Not calibrated for these devices yet</string>
     <string name="audio_choose_output">Choose a playback device in Settings → Audio.</string>
-    <string name="audio_route_changed">The audio devices changed. Playback or recording was stopped. Check the selected devices and their calibration.</string>
-    <string name="audio_recording_dropouts">Audio dropouts occurred. Recording was stopped and saved. Check the timing before using this take.</string>
+    <string name="audio_route_changed">Stopped: audio devices changed.</string>
+    <string name="audio_recording_dropouts">Stopped: audio dropouts.</string>
+    <string name="audio_stream_lost">Stopped: audio connection lost.</string>
+    <string name="audio_focus_lost">Stopped: another app is playing.</string>
+    <string name="audio_device_busy">Audio device busy. Try again.</string>
 
     <string name="calibration_instruction_speaker">Place the phone freely, keep the room quiet and set the media volume to about two thirds.</string>
     <string name="calibration_instruction_devices">Hold the playback device close to the microphone, keep the room quiet and set a clearly audible volume.</string>
@@ -144,6 +147,10 @@
     <string name="metronome_during_playback">Also during playback</string>
     <string name="metronome_during_playback_summary">Otherwise the click only sounds while recording.</string>
     <string name="track_rename">Rename track</string>
+    <string name="track_duplicate">Duplicate track</string>
+    <string name="track_duplicate_confirm">Duplicate track?</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="track_copy_name">%1$s (copy)</string>
     <string name="effect_reverb_room">Room</string>
     <string name="reverb_preset_custom">Custom</string>
     <string name="project_count_in">Counting in: %1$d of %2$d</string>

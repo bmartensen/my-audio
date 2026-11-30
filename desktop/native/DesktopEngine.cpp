@@ -60,6 +60,10 @@ bool DesktopEngine::exportStems(const std::vector<TrackSource> &sources, int64_t
     return writeStems(sources, projectFrames, targets);
 }
 
+void DesktopEngine::setMasterVolume(float volume) {
+    mMasterVolume.store(std::clamp(volume, 0.0f, 2.0f), std::memory_order_relaxed);
+}
+
 void DesktopEngine::setMetronome(bool enabled, float bpm, float volume) {
     mMetronomeBpm.store(std::clamp(bpm, 20.0f, 400.0f), std::memory_order_relaxed);
     mMetronomeGain.store(std::clamp(volume, 0.0f, 1.0f), std::memory_order_relaxed);
@@ -82,7 +86,8 @@ std::vector<float> DesktopEngine::renderPlayback() {
     constexpr int kChunk = 4096;
     for (size_t start = 0; start < frames; start += kChunk) {
         const int chunk = static_cast<int>(std::min<size_t>(kChunk, frames - start));
-        mix(output.data() + start * kChannels, kChannels, chunk, nullptr);
+        // Shared mixes keep their level; the master volume only sets how loud Play is.
+        mix(output.data() + start * kChannels, kChannels, chunk, 1.0f, nullptr);
     }
     mPosition = savedPosition;
     return output;
@@ -142,7 +147,7 @@ bool DesktopEngine::startPlayback(int64_t startFrame, int /* outputDeviceId */, 
 bool DesktopEngine::startRecording(const std::string &path, const std::string &referencePath, int64_t startFrame,
                                    int64_t countInFrames,
                                    int /* outputDeviceId */, int /* inputDeviceId */, bool /* handsFreeInput */,
-                                   bool /* bluetooth */, InputChannel inputChannel) {
+                                   bool /* bluetooth */, InputChannel inputChannel, StreamPath /* streamPath */) {
     std::lock_guard<std::mutex> guard(mLock);
     if (mDevice != nullptr) return false;
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
@@ -235,7 +240,7 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
         return;
     }
     if (input == nullptr) {
-        mix(output, kChannels, static_cast<int>(frames), nullptr);
+        mix(output, kChannels, static_cast<int>(frames), mMasterVolume.load(std::memory_order_relaxed), nullptr);
         if (mPosition.load(std::memory_order_relaxed) >= mixFrames()) mActive.store(false, std::memory_order_relaxed);
         return;
     }
@@ -256,7 +261,8 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
     } else {
         const bool captureReference = mReferenceFifo != nullptr && frames <= mReferenceScratch.size();
         // The reference is the playback alone: captured before the monitored microphone is added.
-        mix(output, kChannels, static_cast<int>(frames), captureReference ? mReferenceScratch.data() : nullptr);
+        mix(output, kChannels, static_cast<int>(frames), mMasterVolume.load(std::memory_order_relaxed),
+            captureReference ? mReferenceScratch.data() : nullptr);
         if (captureReference && !mReferenceFifo->write(mReferenceScratch.data(), frames)) {
             mDroppedFrames.fetch_add(frames, std::memory_order_relaxed);
         }
@@ -271,7 +277,7 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
 }
 
 // Same rendering as MultitrackEngine::mix on Android: mix and the click.
-void DesktopEngine::mix(float *output, int channels, int numFrames, float *mixOnly) {
+void DesktopEngine::mix(float *output, int channels, int numFrames, float volume, float *mixOnly) {
     const int64_t seek = mSeekRequest.exchange(-1, std::memory_order_relaxed);
     int64_t position = seek >= 0 ? seek : mPosition.load(std::memory_order_relaxed);
     const int64_t length = mixFrames();
@@ -281,8 +287,8 @@ void DesktopEngine::mix(float *output, int channels, int numFrames, float *mixOn
     for (int frame = 0; frame < numFrames; ++frame) {
         const int64_t projectFrame = position++;
         const bool inMix = projectFrame >= 0 && projectFrame < length;
-        float left = inMix ? mMixLeft[projectFrame] : 0.0f;
-        float right = inMix ? mMixRight[projectFrame] : 0.0f;
+        float left = inMix ? volume * mMixLeft[projectFrame] : 0.0f;
+        float right = inMix ? volume * mMixRight[projectFrame] : 0.0f;
         if (mixOnly != nullptr) mixOnly[frame] = 0.5f * (left + right);
         if (metronome) {
             const int64_t beat = grid.beatAt(projectFrame);
