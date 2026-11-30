@@ -215,6 +215,8 @@ SessionResult runCalibrationSession(int outputDeviceId, int inputDeviceId, bool 
                         warmupXRuns, result.xruns);
     result.outputMMap = oboe::OboeExtensions::isMMapUsed(output.get());
     result.inputMMap = oboe::OboeExtensions::isMMapUsed(input.get());
+    result.outputExclusive = output->getSharingMode() == oboe::SharingMode::Exclusive;
+    result.inputExclusive = input->getSharingMode() == oboe::SharingMode::Exclusive;
     result.framesPerBurst = output->getFramesPerBurst();
     result.outputBufferFrames = output->getBufferSizeInFrames();
     const bool sameDevices = output->getDeviceId() == outputDeviceId && input->getDeviceId() == inputDeviceId;

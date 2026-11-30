@@ -99,6 +99,8 @@ Java_com_martensening_my_1audio_audio_NativeAudio_runCalibrationSession(JNIEnv *
             result.inputMMap ? 1.0 : 0.0,
             static_cast<jdouble>(result.framesPerBurst),
             static_cast<jdouble>(result.outputBufferFrames),
+            result.outputExclusive ? 1.0 : 0.0,
+            result.inputExclusive ? 1.0 : 0.0,
     };
     const jsize count = sizeof(values) / sizeof(values[0]);
     jdoubleArray array = env->NewDoubleArray(count);
@@ -140,10 +142,15 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_martensening_my_1audio_audio_NativeAudio_startRecording(JNIEnv *env, jobject /* this */, jstring path,
                                                                jstring referencePath, jlong startFrame, jlong countInFrames,
                                                                jint outputDeviceId, jint inputDeviceId, jboolean handsFreeInput, jboolean bluetooth,
-                                                               jint inputChannel) {
+                                                               jint inputChannel, jint streamPath) {
     return engine().startRecording(toString(env, path), toString(env, referencePath), startFrame, countInFrames,
                                    outputDeviceId, inputDeviceId, handsFreeInput, bluetooth,
-                                   myaudio::toInputChannel(inputChannel));
+                                   myaudio::toInputChannel(inputChannel), myaudio::toStreamPath(streamPath));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_lastStartError(JNIEnv * /* env */, jobject /* this */) {
+    return engine().lastStartError();
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -200,6 +207,11 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_martensening_my_1audio_audio_NativeAudio_setMetronome(JNIEnv * /* env */, jobject /* this */,
                                                              jboolean enabled, jfloat bpm, jfloat volume) {
     engine().setMetronome(enabled, bpm, volume);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_setMasterVolume(JNIEnv * /* env */, jobject /* this */, jfloat volume) {
+    engine().setMasterVolume(volume);
 }
 
 extern "C" JNIEXPORT jfloat JNICALL
@@ -283,11 +295,6 @@ Java_com_martensening_my_1audio_audio_NativeAudio_airwindowsDisplay(JNIEnv *env,
     std::vector<float> parameters(env->GetArrayLength(values));
     env->GetFloatArrayRegion(values, 0, static_cast<jsize>(parameters.size()), parameters.data());
     return toStringArray(env, myaudio::airwindowsDisplay(index, parameters));
-}
-
-extern "C" JNIEXPORT void JNICALL
-Java_com_martensening_my_1audio_audio_NativeAudio_setLoop(JNIEnv * /* env */, jobject /* this */, jlong start, jlong end) {
-    engine().setLoop(start, end);
 }
 
 // Effect preview (EffectPreview.h): independent of the transport, so it never disturbs the project mix.

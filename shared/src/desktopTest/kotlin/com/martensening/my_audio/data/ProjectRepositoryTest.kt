@@ -175,16 +175,11 @@ class ProjectRepositoryTest {
     }
 
     @Test
-    fun soloAndLoopRoundTrip() {
+    fun soloRoundTrip() {
         val project = repository.create("Demo", 48_000, nowMillis = 1_000)
         repository.addTrack(project.id, track(10).copy(solo = true))
-        repository.setLoop(project.id, PlaybackLoop(4_800, 96_000, enabled = false))
 
-        val loaded = repository.load(project.id)!!
-        assertTrue(loaded.tracks.single().solo)
-        assertEquals(PlaybackLoop(4_800, 96_000, enabled = false), loaded.loop)
-        assertNull(repository.setLoop(project.id, null)!!.loop)
-        assertNull(repository.load(project.id)!!.loop)
+        assertTrue(repository.load(project.id)!!.tracks.single().solo)
     }
 
     @Test
@@ -201,7 +196,7 @@ class ProjectRepositoryTest {
     }
 
     @Test
-    fun soloOverridesMuteAndLoopMustLieInsideTheProject() {
+    fun soloOverridesMute() {
         val project = Project(1, "Demo", 1, 48_000, tracks = listOf(
             track(1), track(2).copy(muted = true), track(3).copy(solo = true, muted = true)
         ))
@@ -209,10 +204,6 @@ class ProjectRepositoryTest {
         assertTrue(project.isAudible(project.tracks[2]) && !project.isAudible(project.tracks[0]))
         val unsoloed = project.copy(tracks = project.tracks.map { it.copy(solo = false) })
         assertEquals(listOf(1L), unsoloed.audibleTracks.map { it.id })
-
-        assertEquals(PlaybackLoop(0, 24_000), project.copy(loop = PlaybackLoop(0, 24_000)).activeLoop)
-        assertNull(project.copy(loop = PlaybackLoop(0, 24_000, enabled = false)).activeLoop)
-        assertNull(project.copy(loop = PlaybackLoop(0, project.lengthFrames + 1)).activeLoop)
     }
 
     @Test

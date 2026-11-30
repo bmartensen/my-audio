@@ -26,7 +26,6 @@ class VersionExchangeTest {
     private val full = Project(
         id = 1, name = "Demo", createdAtMillis = 1, sampleRate = 48000, nextTrackNumber = 3,
         metronome = Metronome(enabled = true, bpm = 96),
-        loop = PlaybackLoop(48000, 96000),
         masterChain = listOf(EffectSlot(ChainEffect.Reverb())),
         tracks = listOf(
             Track(
@@ -65,7 +64,7 @@ class VersionExchangeTest {
 
     private val futurePaths = arrayOf(
         listOf(),
-        listOf("notesScroll"), listOf("preRoll"), listOf("metronome"), listOf("loop"), listOf("master"),
+        listOf("notesScroll"), listOf("preRoll"), listOf("metronome"), listOf("master"),
         listOf("master", "chain", 0),
         listOf("tracks", 0), listOf("tracks", 0, "recordedMetronome"),
         listOf("tracks", 0, "effects"), listOf("tracks", 0, "effects", "normalize"),
@@ -107,11 +106,24 @@ class VersionExchangeTest {
 
     @Test
     fun unknownFieldsOfARemovedSubObjectGoWithIt() {
-        val newer = withFutureFields(tree(ProjectJson.encode(full)), listOf("loop"), listOf("tracks", 0, "recordedMetronome"))
+        val newer = withFutureFields(tree(ProjectJson.encode(full)), listOf("tracks", 0, "recordedMetronome"))
         val project = ProjectJson.decode(newer.toString())
-        val saved = tree(ProjectJson.encode(project.copy(loop = null, tracks = project.tracks.map { it.copy(recordedMetronome = null) })))
-        assertFalse("loop" in saved)
+        val saved = tree(ProjectJson.encode(project.copy(tracks = project.tracks.map { it.copy(recordedMetronome = null) })))
         assertFalse("recordedMetronome" in saved.getValue("tracks").jsonArray[0].jsonObject)
+    }
+
+    @Test
+    fun thePracticeLoopOfOlderVersionsIsKeptUnchanged() {
+        val loop = buildJsonObject {
+            put("startFrames", 48000)
+            put("endFrames", 96000)
+            put("enabled", true)
+        }
+        val older = JsonObject(tree(ProjectJson.encode(full)) + ("loop" to loop))
+        val project = ProjectJson.decode(older.toString())
+        assertEquals(full, project.copy(unknown = UnknownFields.NONE))
+        val saved = tree(ProjectJson.encode(project.copy(name = "Neu")))
+        assertEquals(loop, saved["loop"])
     }
 
     @Test
@@ -174,13 +186,15 @@ class VersionExchangeTest {
     fun newFieldsAloneDoNotRaiseTheVersion() {
         val simple = Project(
             1, "Demo", 1, 48000,
-            tracks = listOf(Track(2, "A", "2.wav", 0, 48000, createdAtMillis = 2, latencyCalibrated = false)),
-            recordTrack = RecordTrack(name = "B", muted = false, solo = true)
+            tracks = listOf(Track(2, "A", "2.wav", 0, 48000, createdAtMillis = 2, latencyCalibrated = false, recordedMuted = false)),
+            recordTrack = RecordTrack(name = "B", muted = false, solo = true),
+            masterVolume = 0.25f
         )
         val text = ProjectJson.encode(simple)
         assertEquals(1, ProjectJson.formatVersion(text))
         assertEquals(simple, ProjectJson.decode(text))
-        assertEquals(simple.copy(recordTrack = null, tracks = simple.tracks.map { it.copy(latencyCalibrated = true) }), ReleasedReader086.decode(text))
+        assertEquals(simple.copy(recordTrack = null, masterVolume = 1f,
+            tracks = simple.tracks.map { it.copy(latencyCalibrated = true, recordedMuted = null) }), ReleasedReader086.decode(text))
         // A chain on the record track needs version 3, so this reader parses it as a chain.
         val withChain = simple.copy(recordTrack = simple.recordTrack!!.copy(effects = TrackEffects(chain = listOf(EffectSlot(ChainEffect.Reverb())))))
         assertEquals(3, ProjectJson.formatVersion(ProjectJson.encode(withChain)))

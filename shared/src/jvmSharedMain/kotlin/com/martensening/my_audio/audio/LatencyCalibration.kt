@@ -13,7 +13,8 @@ data class SessionMeasurement(
     val outputMMap: Boolean,
     val inputMMap: Boolean,
     val framesPerBurst: Int,
-    val outputBufferFrames: Int
+    val outputBufferFrames: Int,
+    val exclusive: Boolean = false
 ) {
     val isValid get() = status == STATUS_OK
 
@@ -34,7 +35,8 @@ data class SessionMeasurement(
             outputMMap = values[8] != 0.0,
             inputMMap = values[9] != 0.0,
             framesPerBurst = values[10].toInt(),
-            outputBufferFrames = values[11].toInt()
+            outputBufferFrames = values[11].toInt(),
+            exclusive = values.size > 13 && values[12] != 0.0 && values[13] != 0.0
         )
     }
 }
@@ -53,9 +55,21 @@ data class CalibrationResult(
     val sessions: Int,
     val xruns: Int,
     val mmap: Boolean,
-    val measuredAtMillis: Long
+    val measuredAtMillis: Long,
+    /** Both streams were exclusive in every session; null for calibrations from before it was stored. */
+    val exclusive: Boolean? = null
 ) {
     val latencyMs get() = latencyFrames * 1000.0 / sampleRate
+
+    /**
+     * The path a take must open on so that this latency applies (see `StreamPath.h`): 0 any, 1 MMAP, 2 MMAP and
+     * exclusive.
+     */
+    val streamPath get() = when {
+        !mmap -> 0
+        exclusive == true -> 2
+        else -> 1
+    }
 
     /** Stability: the larger spread between stream starts or between the chirps of one session. */
     val spreadMs get() = maxOf(sessionSpreadMs, chirpSpreadMs)
@@ -104,7 +118,8 @@ object LatencyCalibration {
             sessions = valid.size,
             xruns = valid.sumOf { it.xruns },
             mmap = valid.all { it.outputMMap && it.inputMMap },
-            measuredAtMillis = measuredAtMillis
+            measuredAtMillis = measuredAtMillis,
+            exclusive = valid.all { it.exclusive }
         )
     }
 

@@ -68,9 +68,12 @@ def validate_file(relative: str, data: bytes) -> None:
     if (p.name.lower() in PRIVATE_NAMES or p.name.lower().startswith(('.env', 'service-account'))
             or p.name.lower().endswith('.local.properties')):
         raise ValueError(f'Local configuration: {relative}')
-    # Only reviewed, portable harness entrypoints, never client credentials/state.
+    # Only reviewed, portable harness entrypoints and the harness's shared Claude Code settings (attribution off,
+    # see .agents/harness.md), never client credentials/state.
     if parts[0] in ('.codex', '.claude', '.gemini', '.agent'):
-        if not (len(parts) == 4 and parts[1] == 'skills' and parts[2] in ('start', 'wrap', 'grill-me') and parts[3] == 'skill.md'):
+        shared_settings = len(parts) == 2 and parts[0] == '.claude' and parts[1] == 'settings.json'
+        skill = len(parts) == 4 and parts[1] == 'skills' and parts[2] in ('start', 'wrap', 'grill-me') and parts[3] == 'skill.md'
+        if not (shared_settings or skill):
             raise ValueError(f'Unexpected client configuration: {relative}')
     for label, pattern in SECRET_PATTERNS.items():
         match = pattern.search(data)

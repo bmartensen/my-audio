@@ -7,7 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The `project.json` reader as released in My Audio 0.8.5 and 0.8.6 (commits `478cd6e`/`2cd9282`), copied verbatim
- * apart from this comment and the object name. Installed apps read projects with exactly these rules, so tests
+ * apart from this comment, the object name and the practice loop, which the current model no longer holds and
+ * which is therefore skipped. Installed apps read projects with exactly these rules, so tests
  * use it to prove that projects written by the current version still open there. Never update it to match
  * the current reader; add a reader for a newer released version instead.
  */
@@ -107,7 +108,6 @@ object ReleasedReader086 {
             sampleRate = json.getInt("sampleRate"),
             nextTrackNumber = json.optInt("nextTrackNumber", tracks.size + 1),
             metronome = parseMetronome(json.optObject("metronome")) ?: Metronome(),
-            loop = parseLoop(json.optObject("loop")),
             tracks = tracks.map { element ->
                 val track = JsonFields(element as JsonObject)
                 Track(
@@ -146,12 +146,6 @@ object ReleasedReader086 {
         seconds = (json?.optInt("seconds", PreRoll.DEFAULT_SECONDS) ?: PreRoll.DEFAULT_SECONDS)
             .coerceIn(PreRoll.MIN_SECONDS, PreRoll.MAX_SECONDS)
     )
-
-    private fun parseLoop(json: JsonFields?): PlaybackLoop? {
-        if (json == null || !json.has("startFrames") || !json.has("endFrames")) return null
-        val loop = PlaybackLoop(json.getLong("startFrames"), json.getLong("endFrames"), json.optBoolean("enabled", true))
-        return loop.takeIf { it.startFrames >= 0 && it.lengthFrames > 0 }
-    }
 
     private fun parseEnvelope(json: JsonArray?): List<VolumePoint> = VolumeEnvelope.sanitize(
         json.orEmpty().mapNotNull { element ->

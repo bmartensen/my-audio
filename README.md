@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/project.png" width="250" alt="Project with four tracks, practice loop and master">
+  <img src="docs/images/project.png" width="250" alt="Project with four tracks and master">
   &nbsp;
   <img src="docs/images/notes.png" width="250" alt="Project notes with highlighted chords">
   &nbsp;
@@ -31,7 +31,7 @@ My Audio captures musical ideas as multitrack sketches: record a melody, add a g
 
 - **Calibrated overdubbing** – existing tracks play while a new one records; the measured round-trip latency keeps takes aligned, even over the built-in speaker and microphone.
 - **Live effects** – hear yourself through a track's effects while recording; takes always stay dry and non-destructive.
-- **Mixing** – volume, pan/balance, volume envelopes, solo/mute and a practice loop; up to six effects per track and on the master, including 478 [Airwindows](https://www.airwindows.com/) effects with looping A/B previews.
+- **Mixing** – volume, pan/balance, volume envelopes, solo/mute; up to six effects per track and on the master, including 478 [Airwindows](https://www.airwindows.com/) effects with looping A/B previews.
 - **Practice tools** – metronome with count-in, silent pre-roll, guitar tuner and song notes with chord highlighting and teleprompter scrolling.
 - **Import and sharing** – MP3, Ogg and WAV import in mono or stereo; share an Ogg/Opus mix, aligned WAV stems or a complete project backup.
 - **Private by design** – no account, no network service, no tracking. English and German, light and dark themes.
@@ -51,7 +51,7 @@ On Windows x64, in PowerShell from the checkout:
 
 The helper finds or installs JDK 21, the pinned Android SDK/NDK/CMake packages and the Visual Studio C++ Build Tools. Android Studio and Python are optional. Use `-Target Android` or `-Target Windows` for one platform; artifacts and checksums go to `.work/`.
 
-No publisher credentials are needed: debug APKs use Android's local debug key and development installers are unsigned. Signing with your own key, distribution notes and test commands are in [developer builds](.wiki/developer-builds.md) and [repository commands](.wiki/repository-rules.md).
+No publisher credentials are needed: debug APKs use Android's local debug key and development installers are unsigned. Signing with your own key, distribution notes and test commands are in [development](.wiki/development.md).
 
 ## Architecture
 
@@ -72,7 +72,7 @@ Kotlin and Compose Multiplatform share the UI, project model and session logic. 
 
 Ideas, bug reports and pull requests are welcome. Report bugs and request features as [issues](https://github.com/bmartensen/my-audio/issues/new/choose); open work is tracked there too. A larger change starts from an issue that explains why it is made; small fixes can go straight to a pull request. Pull requests target `develop`, where development happens; `main` holds the latest release. Project knowledge lives in the [wiki](.wiki/README.md): agreed behavior in [requirements](.wiki/app-requirements.md) and choices in [decisions](.wiki/decisions.md). Please read the [collaboration principles](.wiki/collaboration.md) first.
 
-[`AGENTS_GUIDE.md`](AGENTS_GUIDE.md) is the shared policy for contributors and coding assistants (`AGENTS.md`, `CLAUDE.md` and `GEMINI.md` point to it); three shared workflows (`start`, `grill-me`, `wrap`) live in [`.agents/`](.agents/README.md).
+[`AGENTS_GUIDE.md`](AGENTS_GUIDE.md) is the shared policy for contributors and coding assistants and [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) what is specific to My Audio (`AGENTS.md`, `CLAUDE.md` and `GEMINI.md` point to both); three shared workflows (`start`, `grill-me`, `wrap`) live in [`.agents/`](.agents/README.md). The policy, the workflows and the wiki rule pages come from the [harness](https://github.com/bmartensen/harness) at the version recorded in [`.agents/harness.md`](.agents/harness.md).
 
 ## License and credits
 

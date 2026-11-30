@@ -65,7 +65,6 @@ Headphones are always the best choice when overdubbing or monitoring.
 At the top are **Back**, the project name, **Undo**, **Notes**, **Share** and **Project settings**. **Undo** reverts any change to the project, including a take or a deleted track, as long as the project is open. **Redo** then appears to its left. Below that:
 
 - **Calibration notice**, if the selected devices have not been calibrated yet.
-- **Practice loop:** drag a region on the bar. A short tap sets the [start marker](#recording-and-playback). The button on the left enables or disables the loop. The text shows its range. When active, **Play** starts at the loop start and repeats the region seamlessly.
 - **Master:** the effects on the whole mix. Tap to open it (see [Master](#master)).
 - **Tracks** and at the bottom the **record track**.
 - **Transport bar:** time, play, record and metronome.
@@ -97,12 +96,12 @@ A long press on the card opens the [track settings](#track-settings). During pla
 - **Effects** (wave icon) or long press opens its settings: name, effects, volume and panning.
 - **Mute** on the empty record track means the microphone will not be monitored while recording. Unmuting it shows **Monitoring** on the card, and you hear yourself through its effects while recording (see [Live monitoring](#live-monitoring)).
 
-You can also press **Record** without preparing a track. The new track then takes over the effects and input settings of the last recording.
+You can also press **Record** without preparing a track. The new track then starts with the default settings, without effects.
 
 ## Recording and playback
 
-- **Start marker:** while stopped, tap the loop bar or a waveform. Play and Record begin there, and Stop returns to it. The time shows the marker.
-- **Play** starts at the start marker or at the start of the active loop. Tap again to stop.
+- **Start marker:** while stopped, tap a waveform. Play and Record begin there, and Stop returns to it. Tap the marker again to remove it. The time shows the marker.
+- **Play** starts at the start marker. Tap again to stop.
 - **Record** starts a take at the start marker. All audible tracks play along while the new track is recorded. If a **pre-roll** is set, a silent countdown runs first. If the metronome is on, it counts one bar in.
 - **Metronome** opens the [metronome settings](#metronome).
 - With a USB interface with two inputs, the choice **Input 1**, **Input 2** or **Input 1 and 2 mixed** appears below the time. Recordings are always mono.
@@ -114,7 +113,7 @@ Recordings are always saved without effects. Effects, volume and envelope only a
 
 <img class="shot" src="{{ '/images/track-settings.png' | relative_url }}" alt="Track settings">
 
-A long press on a track opens its settings in signal order. The **pencil** renames the track. **Done** applies, **Cancel** discards all changes.
+A long press on a track opens its settings in signal order. The **pencil** renames the track. **Duplicate track** next to it asks first and then adds a copy with the same recordings and settings right below. **Done** applies, **Cancel** discards all changes.
 
 **Input**
 - **Remove metronome** – only for takes recorded with an audible click: removes the recorded click.
@@ -130,7 +129,7 @@ A long press on a track opens its settings in signal order. The **pencil** renam
 - Tap the **name** to expand the effect and its controls.
 
 **Channel**
-- **Volume** from silent to +6 dB.
+- **Volume** from −60 dB to +6 dB, silent at the far left.
 - **Pan** (for stereo imports **Balance**) from L 100 to R 100.
 
 ## Effects: reverb example
@@ -188,6 +187,8 @@ My Audio can send your microphone through effects in real time while you play or
 <img class="shot dialog" src="{{ '/images/master.png' | relative_url }}" alt="Master effects">
 
 The master processes the entire mix – with the same effect chain as a track, but without input and channel. After the chain a fixed output stage always follows: loudness to −14 LUFS and a limiter at −1 dBFS. This way shared mixes sound equally loud.
+
+**Volume** sets how loud the tracks play during playback and recording, for example to match what you monitor. Shared mixes are not affected.
 
 ## Volume envelope
 

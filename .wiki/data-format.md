@@ -63,7 +63,7 @@ Device preferences/calibration are not project data. Android `audio_devices` sto
 | `notesTextSize` | Project font size, default 18 sp, clamped 12–30. |
 | `notesScroll` | Project `{ "enabled": false, "secondsPerLine": 4.0 }`, clamped 0.5–20 s. |
 | `preRoll` | Project `{ "enabled": false, "seconds": 5 }`, clamped 1–30 s. No change to track data. |
-| `loop` | Project `{ "startFrames": 48000, "endFrames": 240000, "enabled": true }`; optional playback-only range. Invalid ranges are discarded. |
+| `loop` | Project `{ "startFrames": 48000, "endFrames": 240000, "enabled": true }`; the practice loop of versions up to 0.11.4. Since 0.11.5 it is ignored and kept unchanged as an unknown field, so those versions still find it. |
 
 Envelope parsing sorts by frame, removes duplicate/invalid points and clamps gain. The editor writes unique points within the audible track range. These optional fields do not alone require a format-version increment.
 
@@ -71,7 +71,7 @@ Imported tracks have offset zero, no reference/metronome, countInFrames zero and
 
 ## Effect chains (format 3)
 
-`effects.chain` replaces fixed EQ/compressor/reverb fields; cleanup and normalization remain the input stage. `master.chain` is optional, default empty. Each chain stores at most six slots in signal order; excess entries are truncated on load.
+`effects.chain` replaces fixed EQ/compressor/reverb fields; cleanup and normalization remain the input stage. `master.chain` is optional, default empty. `master.volume` (optional, 0.11.6, default 1, written only when different) is the linear playback gain after the fixed master stage, 0 to 2; it needs no format version, and older versions keep it as an unknown master field. Each chain stores at most six slots in signal order; excess entries are truncated on load.
 
 ```json
 {
@@ -102,12 +102,13 @@ Format 1/2 enabled EQ/compressor becomes `myaudio.eq`, preserving a disabled sub
 
 ## Exchange between app versions (from 0.9)
 
-- Fields the app does not know are kept in `UnknownFields` and written back after the known ones: at project, track, record track, effects and slot level, and inside the known sub-objects `metronome`, `recordedMetronome`, `notesScroll`, `preRoll`, `loop`, `master`, `normalize`, `eq` and `compressor`. A sub-object that is no longer written (e.g. a removed loop) takes its unknown fields with it; `master` is still written without a chain when it carries unknown fields. Elements of rebuilt arrays (volume envelope points, Airwindows `values`) keep only their known content.
+- Fields the app does not know are kept in `UnknownFields` and written back after the known ones: at project, track, record track, effects and slot level, and inside the known sub-objects `metronome`, `recordedMetronome`, `notesScroll`, `preRoll`, `master`, `normalize`, `eq` and `compressor`. A sub-object that is no longer written (e.g. a removed recorded metronome) takes its unknown fields with it; `master` is still written without a chain when it carries unknown fields or a volume. Elements of rebuilt arrays (volume envelope points, Airwindows `values`) keep only their known content.
 - Imported tones (0.10): `{"type": "myaudio.nam", "tone": "<sha256>", "name": "…", "inputDb": 0, "outputDb": 0}` (gains ±24 dB, clamped) and `{"type": "myaudio.ir", "tone": "<sha256>", "name": "…"}`; both write `"levelMatch": false` only when switched off. `tone` is the SHA-256 of the file in the tone library (`<root>/tones/<sha256>.nam|wav` with `tones.json` for names and details); `name` is shown when the tone is missing. These are optional slot types within format 3, so 0.9.x opens them as preserved unknown slots. Project backups add the used tone files as `tones/<sha256>.nam|wav`; importing a backup adds them to the tone library under the slot's name. Mix and track exports contain no tones.
 - An unknown effect type opens as a `ChainEffect.Unknown` slot: its JSON is kept verbatim, only `enabled` belongs to this version. It is never rendered and shows “Requires a newer version”; it can be bypassed, moved or removed. The project view shows a hint while any chain holds one.
-- `recordTrack` (project, optional): the empty record track after `tracks`, with `name` (absent = default name for `nextTrackNumber`), `volume`, `muted` (default true), `solo`, `pan`, `effects` and `volumeEnvelope`. Absent means no prepared empty track; the UI shows “+ New track”, while direct recording uses the default or inherited next-take settings. It is not part of `tracks`, because readers up to 0.8.6 require `fileName` there. A chain on it raises the written version to 3 like any other chain. A solo on it counts like any track solo.
+- `recordTrack` (project, optional): the empty record track after `tracks`, with `name` (absent = default name for `nextTrackNumber`), `volume`, `muted` (default true), `solo`, `pan`, `effects` and `volumeEnvelope`. Absent means no prepared empty track; the UI shows “+ New track”, while direct recording uses the default settings. It is not part of `tracks`, because readers up to 0.8.6 require `fileName` there. A chain on it raises the written version to 3 like any other chain. A solo on it counts like any track solo.
 - `latencyCalibrated` (track, optional, default true; only `false` is written): marks a take recorded without calibration. Its latency is 0 until the user enters one (`latencyFrames`); the hint shows while it is 0.
 - `latencyFrames` and `shiftFrames` (track, 0.11): describe how `offsetFrames` is made up, which stays the effective position, so 0.9/0.10 play a moved track where it belongs. Their click and bleed removal assumes a start at frame 0 and may sound slightly different for takes recorded from a later start marker. The cleanup cache is deleted when a take's latency changes, because bleed removal aligns with it.
+- `recordedMuted` (track, optional, 0.11.6): the Mute state of the record track when the take was recorded, written for new takes; the take itself is saved unmuted. Deleting only the recording restores it. Absent (older takes) keeps the track's own Mute state.
 - None of these raises the version. `ReleasedReader086` in the desktop tests is the verbatim 0.8.5/0.8.6 reader; `VersionExchangeTest` proves that projects written now open there, and that fields from a newer version survive reading, editing and saving. 0.8.x drops the new fields when it saves.
 
 ## Extension rules

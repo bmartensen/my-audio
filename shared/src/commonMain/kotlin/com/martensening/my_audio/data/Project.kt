@@ -230,6 +230,11 @@ data class Track(
     val latencyFrames: Long? = null,
     /** The user's offset contained in [offsetFrames]; positive moves the track later. */
     val shiftFrames: Long = 0,
+    /**
+     * Mute state of the record track when this take was recorded (the take itself is saved unmuted); deleting
+     * only the recording restores it. Null for takes before 0.11.6.
+     */
+    val recordedMuted: Boolean? = null,
     val unknown: UnknownFields = UnknownFields.NONE
 ) {
     val endFrames get() = offsetFrames + lengthFrames
@@ -292,21 +297,14 @@ data class RecordTrack(
         fun keepingSettingsOf(track: Track) = RecordTrack(
             name = track.name,
             volume = track.volume,
-            muted = track.muted,
+            // Saving unmuted the take; its record track's own state comes back, so monitoring is on only if it was.
+            muted = track.recordedMuted ?: track.muted,
             solo = track.solo,
             pan = track.pan,
             effects = track.effects,
             volumeEnvelope = track.volumeEnvelope
         )
     }
-}
-
-/**
- * Practice loop: playback repeats project frames [startFrames, endFrames) while [enabled].
- * Recording always starts at the beginning and never loops.
- */
-data class PlaybackLoop(val startFrames: Long, val endFrames: Long, val enabled: Boolean = true) {
-    val lengthFrames get() = endFrames - startFrames
 }
 
 /**
@@ -344,7 +342,6 @@ data class Project(
     val nextTrackNumber: Int = 1,
     val tracks: List<Track> = emptyList(),
     val metronome: Metronome = Metronome(),
-    val loop: PlaybackLoop? = null,
     /** One shared song sheet per project; whitespace preserves chord placement. */
     val notes: String = "",
     /** Text size of the notes in sp, kept per project. */
@@ -353,6 +350,11 @@ data class Project(
     val preRoll: PreRoll = PreRoll(),
     /** Effect chain on the whole mix, before the fixed loudness and limiter stage. */
     val masterChain: List<EffectSlot> = emptyList(),
+    /**
+     * Playback level after the fixed loudness and limiter stage, as linear gain. It balances playback against the
+     * monitored input; live monitoring, the metronome and shared mixes do not pass through it.
+     */
+    val masterVolume: Float = 1f,
     /**
      * The prepared empty track after [tracks], or null to show the add-track action.
      * Recording without a prepared track uses [nextTake] directly.
@@ -365,16 +367,18 @@ data class Project(
         const val MIN_NOTES_TEXT_SIZE = 12
         const val MAX_NOTES_TEXT_SIZE = 30
         const val NOTES_TEXT_SIZE_STEP = 2
+        /** Highest track or master gain, +6 dB. */
+        const val MAX_VOLUME = 2f
     }
 
     /** Project length in frames; audio before project frame 0 is not part of the project. */
     val lengthFrames get() = tracks.maxOfOrNull { it.endFrames }?.coerceAtLeast(0L) ?: 0L
 
     /**
-     * Settings the next take starts from: the empty record track, or, when the last track already holds a take,
-     * a new muted track inheriting that track's effect chain and input settings.
+     * Settings the next take starts from: the prepared empty record track, or the defaults. Earlier takes never
+     * pass their effects on, so each new instrument starts from the same settings.
      */
-    val nextTake: RecordTrack get() = recordTrack ?: tracks.lastOrNull()?.let { RecordTrack(effects = it.effects) } ?: RecordTrack()
+    val nextTake: RecordTrack get() = recordTrack ?: RecordTrack()
 
     /** A solo on the empty record track also counts: then only its monitored input is heard. */
     private val anySolo get() = tracks.any { it.solo } || recordTrack?.solo == true
@@ -387,7 +391,4 @@ data class Project(
     /** Whether a chain holds an effect only a newer app version knows; it is kept but makes no sound here. */
     val hasNewerEffects get() = (tracks.map { it.effects.chain } + listOfNotNull(recordTrack?.effects?.chain) + listOf(masterChain))
         .any { chain -> chain.any { it.effect is ChainEffect.Unknown } }
-
-    /** The loop when it is switched on and still lies within the project. */
-    val activeLoop get() = loop?.takeIf { it.enabled && it.startFrames >= 0 && it.endFrames <= lengthFrames && it.lengthFrames > 0 }
 }

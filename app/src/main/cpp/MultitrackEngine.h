@@ -15,7 +15,7 @@
 #include "ProjectMix.h"
 #include "Wav.h"
 #include "VolumeEnvelope.h"
-#include "PlaybackLoop.h"
+#include "StreamPath.h"
 #include "StreamWarmup.h"
 
 namespace myaudio {
@@ -43,7 +43,7 @@ public:
      */
     bool exportStems(const std::vector<TrackSource> &sources, int64_t projectFrames,
                      const std::vector<std::string> &targets);
-    /** Plays from [startFrame], or from the practice loop's start while it is active. */
+    /** Plays from [startFrame]. */
     bool startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth);
     /**
      * Records from project frame startFrame - countInFrames, so the count-in clicks precede the start. If
@@ -53,7 +53,7 @@ public:
     bool startRecording(const std::string &path, const std::string &referencePath, int64_t startFrame,
                         int64_t countInFrames,
                         int outputDeviceId, int inputDeviceId, bool handsFreeInput, bool bluetooth,
-                        InputChannel inputChannel);
+                        InputChannel inputChannel, StreamPath streamPath);
     /**
      * Live audition: microphone through the monitor chain to the output, nothing else played or recorded.
      * Same stream configuration as a take, so the heard latency is the one of recording.
@@ -70,14 +70,16 @@ public:
     /** False when idle, after playback reached the end, or after a stream error. */
     bool isActive() const { return mActive.load(std::memory_order_relaxed); }
     float takeInputPeak() { return mInputPeak.exchange(0.0f, std::memory_order_relaxed); }
+    /** Why the last startRecording() failed, see TransportStartError. */
+    int lastStartError() const { return mLastStartError; }
     /** Click synthesised in the callback on top of the mix; may change while a stream runs. */
     void setMetronome(bool enabled, float bpm, float volume);
+    /** Playback level of the mix (master volume, linear); the click and the monitored input keep their level. */
+    void setMasterVolume(float volume);
     /** Exactly what playback outputs (mix plus audible click), for export; empty while a stream runs. */
     std::vector<float> renderPlayback();
     /** Jumps playback to a project frame; ignored while recording (a take runs on from its start). */
     void seekPlayback(int64_t frame);
-    /** Practice loop of the playback, [start, end) in project frames; end <= start switches it off. */
-    void setLoop(int64_t start, int64_t end) { mLoop.set(start, end); }
 
     oboe::DataCallbackResult onBothStreamsReady(const void *inputData, int numInputFrames,
                                                 void *outputData, int numOutputFrames) override;
@@ -97,9 +99,16 @@ private:
     MultitrackEngine();
     oboe::Result openOutput(oboe::AudioStreamDataCallback *callback, int deviceId);
     /** Output with this engine as full-duplex callback plus the matching input; false after closing both. */
-    bool openDuplex(int outputDeviceId, int inputDeviceId, bool handsFreeInput, InputChannel inputChannel);
-    /** Renders the output; [mixOnly] (optional) receives the mix without the click; [looping] applies the practice loop. */
-    void mix(float *output, int channels, int numFrames, float *mixOnly = nullptr, bool looping = false);
+    bool openDuplex(int outputDeviceId, int inputDeviceId, bool handsFreeInput, InputChannel inputChannel,
+                    StreamPath path = StreamPath::Any);
+    bool openDuplexOnce(int outputDeviceId, int inputDeviceId, bool handsFreeInput, InputChannel inputChannel);
+    bool onPath(StreamPath path) const;
+    enum class ProbeVerdict { Ok, Silent, OutOfStep, Timeout };
+    ProbeVerdict waitForProbe();
+    void probe(const float *input, int numInputFrames, int numOutputFrames);
+    void logStreams(const char *when);
+    /** Renders the output; [mixOnly] (optional) receives the mix without the click. */
+    void mix(float *output, int channels, int numFrames, float volume, float *mixOnly = nullptr);
     void writerLoop();
     void closeStreams();
     bool waitForWarmup();
@@ -107,8 +116,8 @@ private:
 
     std::mutex mLock;
     StreamWarmup mWarmup;
-    PlaybackLoop mLoop;
     int mStartXruns = 0;
+    int mLastStartError = kTransportStartOk;
     // Rendered stereo project mix after the master stage, index = project frame.
     std::vector<float> mMixLeft;
     std::vector<float> mMixRight;
@@ -130,6 +139,7 @@ private:
     std::atomic<bool> mMetronomeEnabled{false};
     std::atomic<float> mMetronomeBpm{120.0f};
     std::atomic<float> mMetronomeGain{0.15f};
+    std::atomic<float> mMasterVolume{1.0f};
 
     std::unique_ptr<oboe::FifoBuffer> mFifo;
     std::unique_ptr<oboe::FifoBuffer> mReferenceFifo;  // null when nothing is played
@@ -137,6 +147,23 @@ private:
     WavWriter mReferenceWav;
     std::atomic<bool> mWriterRunning{false};
     std::atomic<int64_t> mDroppedFrames{0};
+    // Diagnostics per take: what the duplex callback received against what it played.
+    std::atomic<int64_t> mCallbackCount{0};
+    std::atomic<int64_t> mOutputFramesSeen{0};
+    std::atomic<int64_t> mInputFramesSeen{0};
+    std::atomic<int64_t> mShortReads{0};
+    int64_t mInputFramesWrittenAtStart = 0;
+    // Start check of a take (#61): the first callbacks after the duplex start stay silent and verify that the input
+    // delivers signal and keeps in step with the output, before anything is played or recorded.
+    std::atomic<int64_t> mProbeFramesLeft{0};
+    std::atomic<int> mProbeShortReads{0};
+    std::atomic<int> mProbeCallbacks{0};
+    std::atomic<int> mProbeMaxBacklog{0};
+    std::atomic<bool> mProbeSignal{false};
+    std::atomic<bool> mProbeDone{false};
+    // Set when the input backlog runs away during a take; counts like a dropout, so the take stops with a message.
+    std::atomic<bool> mBacklogExceeded{false};
+    int64_t mInputFramesReadAtStart = 0;
     std::thread mWriter;
     WavWriter mWav;
 };

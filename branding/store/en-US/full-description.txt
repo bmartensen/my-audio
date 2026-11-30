@@ -7,7 +7,7 @@ SHAPE YOUR SOUND
 Adjust each track's volume and pan. Solo individual tracks, mute others, and shape their sound with EQ, compression and stereo reverb. Sound presets offer a starting point. Draw a volume envelope to bring passages forward or fade them out. Click and playback-bleed removal help clean up the mix.
 
 KEEP YOUR IDEAS IN VIEW
-Write lyrics, chords and playing notes in one shared text sheet per project. Show your notes during playback or recording and adjust the text size. The guitar tuner supports standard E–A–D–G–B–E tuning at 440 Hz, with automatic or manual string selection. Repeat a section with the practice loop.
+Write lyrics, chords and playing notes in one shared text sheet per project. Show your notes during playback or recording and adjust the text size. The guitar tuner supports standard E–A–D–G–B–E tuning at 440 Hz, with automatic or manual string selection.
 
 SHARE AND BACK UP
 Share your finished stereo mix as Ogg/Opus through the Android share menu. Export aligned individual WAV tracks for further work in your DAW, or back up the full project as a ZIP file. Project backups can be imported again.

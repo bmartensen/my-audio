@@ -20,7 +20,6 @@ import com.martensening.my_audio.audio.Waveform
 import com.martensening.my_audio.data.Metronome
 import com.martensening.my_audio.data.NotesScroll
 import com.martensening.my_audio.data.PreRoll
-import com.martensening.my_audio.data.PlaybackLoop
 import com.martensening.my_audio.data.ProjectArchive
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.Project
@@ -124,6 +123,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     // Transport changes suspend; these main-thread flags ignore taps while one is in progress.
     private var starting = false
     private var stopping = false
+
+    /** A transport is starting or still finishing (saving the take, rendering the mix); new actions are refused. */
+    val transportBusy: Boolean get() = starting || stopping
     private var finishingPreview = false
     /** Undo and redo while the project is open; cleared when it is closed. */
     private val history = ProjectHistory()
@@ -303,10 +305,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 if (project.audibleTracks.isEmpty()) return@startTransport
                 AudioEngine.prepare(project, repository)
                 AudioEngine.applyMetronome(project.metronome, recording = false)
-                // With an active loop, playback starts at the loop, otherwise at the start marker.
-                val loop = project.activeLoop
-                AudioEngine.applyLoop(loop)
-                val start = loop?.startFrames ?: playbackStart(project)
+                val start = playbackStart(project)
                 transportRoute = platform.route()
                 if (AudioEngine.startPlayback(transportRoute!!, start)) {
                     // The notes follow project time: they start at the line belonging to the start.
@@ -375,7 +374,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             // An unmuted record track monitors the microphone through its chain; the take itself stays dry.
             val take = project.nextTake
             AudioEngine.setMonitor(take.effects.chain.takeUnless { take.muted }, take.volume, take.pan)
-            if (AudioEngine.startRecording(file, ProjectRepository.referenceFileFor(file), takeStart, countIn, route)) {
+            // A calibrated take must open on the path its latency was measured on.
+            val streamPath = if (latency != null) platform.streamPath(route) else 0
+            if (AudioEngine.startRecording(file, ProjectRepository.referenceFileFor(file), takeStart, countIn, route, streamPath)) {
                 recordingFile = file
                 recordingMetronome = project.metronome.takeIf { it.enabled }
                 recordingCountIn = countIn
@@ -399,7 +400,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 AudioEngine.setMonitor(null)
                 file.delete()
                 ProjectRepository.referenceFileFor(file).delete()
-                _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
+                val busy = NativeAudio.lastStartError() == NativeAudio.START_PATH_DIFFERS
+                _state.update { it.copy(errorMessage = if (busy) Res.string.audio_device_busy else Res.string.project_error_audio) }
             }
         }
     }
@@ -431,23 +433,21 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         }
     }
 
-    /** Applies immediately, also while playing, and is stored with the project. */
-    fun setLoop(loop: PlaybackLoop?) {
-        val project = _state.value.project ?: return
-        if (project.loop == loop) return
-        recordUndo(project)
-        val updated = project.copy(loop = loop)
-        _state.update { it.copy(project = updated) }
-        if (_state.value.mode == TransportMode.Playing) AudioEngine.applyLoop(updated.activeLoop)
-        viewModelScope.launch(Dispatchers.IO) { repository.setLoop(projectId, loop) }
-    }
-
     /** Volume, pan and effects are re-rendered into the mix, never written to the take itself. */
     fun setTrackSettings(track: Track) = changeProject { repository.updateTrack(projectId, track) }
 
-    fun setMasterChain(chain: List<EffectSlot>) = changeProject { repository.setMasterChain(projectId, chain) }
+    /** The master chain and the playback volume after it, as one undoable step. */
+    fun setMaster(chain: List<EffectSlot>, volume: Float) = changeProject { repository.setMaster(projectId, chain, volume) }
 
     fun deleteTrack(track: Track) = changeProject { repository.deleteTrack(projectId, track.id) }
+
+    /** Saves the edited [track] and adds a copy with its own audio right below it, as one undoable step. */
+    fun duplicateTrack(track: Track) {
+        viewModelScope.launch {
+            val name = getString(Res.string.track_copy_name, track.name)
+            changeProject { repository.duplicateTrack(projectId, track, name) }
+        }
+    }
 
     /** Deletes only the audio of the last take; its settings stay as the empty record track for a retake. */
     fun deleteRecording(track: Track) = changeProject { repository.deleteRecording(projectId, track.id) }
@@ -502,7 +502,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         }
     }
 
-    /** Where Play starts without a loop: the marker, or the beginning once the marker lies after the end. */
+    /** Where Play starts: the marker, or the beginning once the marker lies after the end. */
     private fun playbackStart(project: Project): Long =
         _state.value.startMarkerFrames.takeIf { it < project.lengthFrames }?.coerceAtLeast(0) ?: 0
 
@@ -599,6 +599,13 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         }
     }
 
+    /** Another app took over audio for good (its playback, a call): stops and says why. */
+    fun stopForAudioFocus() {
+        if (_state.value.mode == TransportMode.Idle) return
+        _state.update { it.copy(errorMessage = Res.string.audio_focus_lost) }
+        stopTransportAsync()
+    }
+
     /** Emergency service teardown still finalises the WAV and registers the take. */
     fun stopNow() {
         stopRequested = true
@@ -659,7 +666,6 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             val solo = track.copy(muted = false, volumeEnvelope = VolumeEnvelope.sanitize(points, track.endFrames))
             AudioEngine.prepare(project.copy(tracks = listOf(solo)), repository)
             AudioEngine.applyMetronome(project.metronome.copy(enabled = false), recording = false)
-            AudioEngine.applyLoop(null)
             transportRoute = platform.route()
             if (AudioEngine.startPlayback(transportRoute!!)) {
                 AudioEngine.seekPlayback(frame.coerceIn(0, (track.endFrames - 1).coerceAtLeast(0)))
@@ -782,8 +788,10 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                     break
                 }
                 if (!AudioEngine.isActive) {
-                    // Playback reached the end or a stream error ended the take. Stop in a separate
+                    // Playback reached the end or a stream error ended the transport. Stop in a separate
                     // coroutine, because stopTransport() cancels this monitor.
+                    val ended = !recording && AudioEngine.positionFrames >= (_state.value.project?.lengthFrames ?: 0L)
+                    if (!ended && !stopRequested) _state.update { it.copy(errorMessage = Res.string.audio_stream_lost) }
                     viewModelScope.launch { stopTransport() }
                     break
                 }
@@ -803,9 +811,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     /**
-     * Auditioning the effects of [trackId] uses the track itself as its chain receives it: the
-     * active loop where it overlaps the track, else from the position when the dialog opened, else
-     * from the track's start.
+     * Auditioning the effects of [trackId] uses the track itself as its chain receives it: from the
+     * position when the dialog opened, else from the track's start.
      */
     fun trackAuditionSource(trackId: Long): AuditionSource {
         val position = _state.value.positionFrames
@@ -839,10 +846,6 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
 
     /** Start and length of the audition excerpt within [first, end) of the project. */
     private fun auditionRange(project: Project, first: Long, end: Long, position: Long): Pair<Long, Long> {
-        val loop = project.activeLoop
-        if (loop != null && loop.startFrames < end && loop.endFrames > first) {
-            return loop.startFrames to minOf(loop.lengthFrames, MAX_AUDITION_FRAMES)
-        }
         val start = if (position >= first && position < end - AUDITION_FRAMES / 2) position else first
         return start to minOf(AUDITION_FRAMES, end - start)
     }
@@ -920,7 +923,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             latencyCalibrated = recordingCalibrated
         )
         Log.i(TAG, "Saved take ${track.name}: $frames frames, offset ${track.offsetFrames}, calibrated $recordingCalibrated")
-        // The record track's settings (or those inherited from the last take) come with it; it is unmuted.
+        // The record track's settings (or the defaults) come with it; it is unmuted.
         return repository.addTake(projectId, track)
     }
 
@@ -968,9 +971,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         private const val MONITOR_INTERVAL_MILLIS = 50L
         private const val PRE_ROLL_TICK_MILLIS = 50L
         private const val MIN_TAKE_FRAMES = NativeAudio.SAMPLE_RATE / 2L
-        /** Effect audition: excerpt length, and the longest loop it takes as a whole. */
+        /** Effect audition: excerpt length. */
         private const val AUDITION_FRAMES = NativeAudio.SAMPLE_RATE * 6L
-        private const val MAX_AUDITION_FRAMES = NativeAudio.SAMPLE_RATE * 12L
         private const val WAV_HEADER_BYTES = 44L
         private const val EXPORT_DIR = "exports"
         private const val STEMS_DIR = "stems"

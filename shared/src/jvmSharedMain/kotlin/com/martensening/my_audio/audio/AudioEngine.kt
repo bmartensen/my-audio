@@ -4,7 +4,6 @@ import com.martensening.my_audio.data.ChainEffect
 import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.Metronome
-import com.martensening.my_audio.data.PlaybackLoop
 import com.martensening.my_audio.data.Project
 import com.martensening.my_audio.data.ProjectRepository
 import com.martensening.my_audio.data.Track
@@ -23,8 +22,12 @@ object AudioEngine {
     private val lock = Mutex()
     private var preparedMix: Triple<Long, List<Track>, List<EffectSlot>>? = null
 
-    /** Renders the mix of the audible tracks (solo, else unmuted) unless the same tracks are already prepared. */
+    /**
+     * Renders the mix of the audible tracks (solo, else unmuted) unless the same tracks are already prepared, and
+     * sets the project's master volume for playback.
+     */
     suspend fun prepare(project: Project, repository: ProjectRepository) = lock.withLock {
+        NativeAudio.setMasterVolume(project.masterVolume)
         val key = Triple(project.id, project.tracks, project.masterChain)
         if (preparedMix == key) return@withLock
         withContext(Dispatchers.Default) {
@@ -198,7 +201,7 @@ object AudioEngine {
         NativeAudio.setMetronome(audible, metronome.bpm.toFloat(), metronome.volume)
     }
 
-    /** Plays from [startFrame], or from the practice loop while one is applied. */
+    /** Plays from [startFrame]. */
     suspend fun startPlayback(route: TransportRoute, startFrame: Long = 0): Boolean = lock.withLock {
         withContext(Dispatchers.Default) {
             NativeAudio.startPlayback(startFrame, route.outputId, route.outputBluetooth)
@@ -207,10 +210,6 @@ object AudioEngine {
 
     /** Continues a running playback at [frame]. */
     fun seekPlayback(frame: Long) = NativeAudio.seekPlayback(frame)
-
-    /** Practice loop for playback, also while it runs; null switches it off. */
-    fun applyLoop(loop: PlaybackLoop?) =
-        if (loop != null) NativeAudio.setLoop(loop.startFrames, loop.endFrames) else NativeAudio.setLoop(0, 0)
 
     /**
      * Writes exactly what Play would output (audible tracks with their effects, plus the click if
@@ -243,13 +242,13 @@ object AudioEngine {
      * [referenceFile] for the bleed removal.
      */
     suspend fun startRecording(file: File, referenceFile: File, startFrame: Long, countInFrames: Long,
-                               route: TransportRoute): Boolean =
+                               route: TransportRoute, streamPath: Int = 0): Boolean =
         lock.withLock {
             if (!route.ready) return@withLock false
             withContext(Dispatchers.Default) {
                 NativeAudio.startRecording(file.absolutePath, referenceFile.absolutePath, startFrame, countInFrames,
                     route.outputId, route.inputId, route.communication, route.bluetooth,
-                    route.inputChannel?.code ?: InputChannel.DEVICE_CODE)
+                    route.inputChannel?.code ?: InputChannel.DEVICE_CODE, streamPath)
             }
         }
 

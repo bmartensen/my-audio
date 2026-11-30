@@ -18,12 +18,12 @@ permalink: /de/
   <div class="card"><h3>Aufnehmen</h3><p>Neue Spuren im Takt zu den bestehenden, eingemessen auf dein Gerät.</p></div>
   <div class="card"><h3>Live-Effekte</h3><p>Beim Aufnehmen durch Hall, EQ oder Verstärker mithören – die Aufnahme bleibt trocken.</p></div>
   <div class="card"><h3>Mischen</h3><p>Lautstärke, Panorama, Verlaufskurven und bis zu sechs Effekte je Spur.</p></div>
-  <div class="card"><h3>Üben</h3><p>Metronom, Übungsschleife, Gitarrenstimmgerät und Songtext mit Akkorden.</p></div>
+  <div class="card"><h3>Üben</h3><p>Metronom, Gitarrenstimmgerät und Songtext mit Akkorden.</p></div>
   <div class="card"><h3>Teilen</h3><p>Mix als Ogg/Opus oder MP3, Einzelspuren als WAV, ganze Projekte als ZIP.</p></div>
   <div class="card"><h3>Offen</h3><p>MIT-lizenziert, mit 478 Airwindows-Effekten. Alles bleibt lokal auf deinem Gerät.</p></div>
 </div>
 
-<img class="shot" src="{{ '/images/project.png' | relative_url }}" alt="Projektansicht mit vier Spuren, Schleife und Master">
+<img class="shot" src="{{ '/images/project.png' | relative_url }}" alt="Projektansicht mit vier Spuren und Master">
 
 ## Installation
 

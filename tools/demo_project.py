@@ -1,7 +1,7 @@
 """Writes a My Audio backup ZIP with a short synthesized demo song, for screenshots and user documentation.
 
 The song is generated here (no samples, no recordings): 100 BPM, Am-F-C-G over eight bars with drums, bass,
-keys and a melody, plus effects, an envelope, notes with chords, a practice loop and a prepared record track.
+keys and a melody, plus effects, an envelope, notes with chords and a prepared record track.
 Import it with "Import project" on the home screen.
 
 Usage: python tools/demo_project.py <output.zip>
@@ -170,7 +170,6 @@ def main(target):
             'notesTextSize': 18,
             'metronome': {'enabled': True, 'bpm': BPM, 'volume': 0.15, 'duringPlayback': False},
             'master': {'chain': [slot('airwindows.ToTape9', values=[])]},
-            'loop': {'startFrames': frame(16), 'endFrames': frame(24), 'enabled': True},
             'tracks': tracks,
             'recordTrack': {'name': 'Guitar', 'volume': 1.0, 'muted': False, 'solo': False, 'pan': 0.15,
                             'effects': {'removeMetronome': False, 'removeBleed': False,

@@ -32,6 +32,7 @@ android {
         // Shared with the desktop app, see gradle.properties.
         versionCode = providers.gradleProperty("myAudio.versionCode").get().toInt()
         versionName = providers.gradleProperty("myAudio.versionName").get()
+        manifestPlaceholders["appLabel"] = "@string/app_name"
 
         ndk {
             // Pixel 9 and the x86_64 emulator.
@@ -58,6 +59,13 @@ android {
     }
 
     buildTypes {
+        // A separate app next to the installed release, with its own projects, so candidates can be debugged
+        // on the contributor's phone without touching the release app or its data.
+        debug {
+            // The application ID itself is set below: a suffix would always start with a dot.
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "My Audio (Debug)"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
@@ -125,5 +133,12 @@ tasks.register("writeReleaseSigningFingerprint") {
         val output = layout.buildDirectory.file("signing/release-certificate.sha256").get().asFile
         output.parentFile.mkdirs()
         output.writeText(fingerprint + "\n")
+    }
+}
+
+// The debug app is com.martensening.my_audio_debug; applicationIdSuffix cannot form it.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.applicationId.set("com.martensening.my_audio_debug")
     }
 }

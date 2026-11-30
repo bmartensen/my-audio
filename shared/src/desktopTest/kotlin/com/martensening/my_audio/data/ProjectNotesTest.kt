@@ -27,7 +27,6 @@ class ProjectNotesTest {
         repository.setNotesScroll(project.id, NotesScroll(enabled = true, secondsPerLine = 3.5f))
         repository.setPreRoll(project.id, PreRoll(enabled = true, seconds = 12))
         repository.setMetronome(project.id, Metronome(enabled = true, bpm = 96, volume = 0.2f, duringPlayback = true))
-        repository.setLoop(project.id, PlaybackLoop(48_000, 96_000, enabled = false))
         val zip = folder.newFile("settings.zip")
         assertTrue(repository.exportBackup(project.id, zip))
         val restored = zip.inputStream().use { repository.importBackup(it, 2) }!!

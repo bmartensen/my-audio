@@ -2,6 +2,20 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/README.md).
 
+## 0.11.6
+
+- **Record** without a prepared track starts with the default settings instead of the effects of the previous take.
+- Deleting a take keeps monitoring off again if it was off before the take.
+- Track volume reaches down to −60 dB.
+- The **Master** has a **Volume** for playback and recording; shared mixes keep their level.
+- Android: more reliable takes. Short interruptions by other apps no longer stop a take, the screen stays on while recording or playing, and a take only starts on the calibrated audio path and once the input runs in step, so it is never saved silent or shifted.
+- An unexpected stop now names its reason in one short line.
+- **Duplicate track** in the track settings adds a copy with the same recordings and settings below the original.
+
+## 0.11.5
+
+- The practice loop is gone: the **start marker** repeats a passage from the same spot. Tap a waveform to set it, tap the marker again to remove it.
+
 ## 0.11.4
 
 - The share menu has shorter names: **Share OGG**, **Share MP3** and **SoundCraft**, each with a one-line description.

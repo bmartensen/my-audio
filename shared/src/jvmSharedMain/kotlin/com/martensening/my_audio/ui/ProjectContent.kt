@@ -86,7 +86,6 @@ import com.martensening.my_audio.data.RecordTrack
 import com.martensening.my_audio.data.Track
 import com.martensening.my_audio.ui.theme.RecordRed
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -94,10 +93,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
-import com.martensening.my_audio.data.PlaybackLoop
 import com.martensening.my_audio.data.ProjectArchive
 import kotlin.math.log10
-import kotlin.math.roundToLong
 
 /**
  * The project view shared by Android and desktop. The platform host owns the session lifecycle
@@ -134,7 +131,8 @@ fun ProjectContent(
     var editingNotes by rememberSaveable(projectId) { mutableStateOf(false) }
     var editingSettings by rememberSaveable { mutableStateOf(false) }
     val notesState = rememberSaveableStateHolder()
-    KeepScreenOn(notesVisible || state.tunerOpen)
+    // A running transport also keeps the screen on, so the device does not throttle a take while it is locked.
+    KeepScreenOn(notesVisible || state.tunerOpen || state.mode != TransportMode.Idle || state.preparingTransport)
 
     LaunchedEffect(Unit) { viewModel.onEnter() }
     LaunchedEffect(autoRecord) {
@@ -239,7 +237,6 @@ fun ProjectContent(
                         onOpenCalibration = { viewModel.leave(onOpenCalibration, closing = false) },
                         onToggleMute = { viewModel.setMuted(it, !it.muted) },
                         onToggleSolo = { viewModel.setSolo(it, !it.solo) },
-                        onLoopChange = viewModel::setLoop,
                         // No confirmations inside a project: every deletion can be undone.
                         onDelete = viewModel::deleteTrack,
                         onDeleteRecording = viewModel::deleteRecording,
@@ -324,6 +321,7 @@ fun ProjectContent(
             track = track,
             choices = effectChoices,
             onSave = viewModel::setTrackSettings,
+            onDuplicate = viewModel::duplicateTrack,
             calibratedLatencyFrames = state.latencyFrames,
             onDismiss = { editingTrack = null },
             auditionSource = remember(track.id) { viewModel.trackAuditionSource(track.id) }
@@ -343,8 +341,9 @@ fun ProjectContent(
     if (editingMaster && project != null) {
         MasterSettingsDialog(
             chain = project.masterChain,
+            volume = project.masterVolume,
             choices = effectChoices,
-            onSave = { viewModel.setMasterChain(it) },
+            onSave = { chain, volume -> viewModel.setMaster(chain, volume) },
             onDismiss = { editingMaster = false },
             auditionSource = remember { viewModel.masterAuditionSource() }
         )
@@ -368,7 +367,6 @@ private fun TrackList(
     onOpenCalibration: () -> Unit,
     onToggleMute: (Track) -> Unit,
     onToggleSolo: (Track) -> Unit,
-    onLoopChange: (PlaybackLoop?) -> Unit,
     onDelete: (Track) -> Unit,
     onDeleteRecording: (Track) -> Unit,
     onEdit: (Track) -> Unit,
@@ -405,12 +403,9 @@ private fun TrackList(
             item(key = "newer-effects") { NewerEffectsHint() }
         }
         val playhead = state.positionFrames.takeIf { state.mode == TransportMode.Playing }
-        if (project.tracks.isNotEmpty() && state.mode != TransportMode.Recording) {
-            item(key = "loop") { LoopBar(project, playhead, marker, onLoopChange, seek) }
-        }
-        // Warning, loop, master, tracks: the master stays in view however many tracks follow.
+        // Warning, master, tracks: the master stays in view however many tracks follow.
         if (project.tracks.isNotEmpty() && state.mode != TransportMode.Recording && state.preRollMillis == null) {
-            item(key = "master") { MasterCard(project.masterChain, editable, onEditMaster) }
+            item(key = "master") { MasterCard(project.masterChain, project.masterVolume, editable, onEditMaster) }
         }
         items(project.tracks, key = { it.id }) { track ->
             TrackCard(
@@ -724,7 +719,6 @@ private fun TrackCard(
                 peaks = peaks,
                 playheadFrames = playheadFrames,
                 markerFrames = markerFrames,
-                loop = project.activeLoop,
                 color = if (project.isAudible(track)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 onSeek = onSeek,
                 // A long press on the waveform opens the options like on the rest of the card, without moving the marker.
@@ -758,7 +752,7 @@ private fun ActiveEffectsLine(chain: List<EffectSlot>) {
 
 /** The master channel: its effect chain at a glance; a tap or long press opens it. */
 @Composable
-private fun MasterCard(chain: List<EffectSlot>, editable: Boolean, onEdit: () -> Unit) {
+private fun MasterCard(chain: List<EffectSlot>, volume: Float, editable: Boolean, onEdit: () -> Unit) {
     val active = chain.filter { it.audible }
     PanelCard(
         modifier = Modifier
@@ -773,8 +767,17 @@ private fun MasterCard(chain: List<EffectSlot>, editable: Boolean, onEdit: () ->
             Text(
                 stringResource(Res.string.master_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(end = 16.dp)
+                modifier = Modifier.padding(end = if (volume == 1f) 16.dp else 8.dp)
             )
+            // Like a track card, the level shows only when it differs from 0 dB.
+            if (volume != 1f) {
+                Text(
+                    formatGainDb(volume),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 16.dp)
+                )
+            }
             Text(
                 text = if (active.isEmpty()) stringResource(Res.string.effect_chain_empty)
                 else active.map { it.effect.displayName() }.joinToString(" · "),
@@ -785,98 +788,6 @@ private fun MasterCard(chain: List<EffectSlot>, editable: Boolean, onEdit: () ->
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f)
             )
-        }
-    }
-}
-
-/**
- * The whole project as a strip: dragging marks the practice loop and switches it on, the button switches it on
- * and off, and a tap sets the start marker (or seeks while playing). The text always says whether playback
- * loops. Only playback loops; Record starts at the marker.
- */
-@Composable
-private fun LoopBar(project: Project, playheadFrames: Long?, markerFrames: Long?, onLoopChange: (PlaybackLoop?) -> Unit,
-                    onTap: ((Long) -> Unit)?) {
-    val length = project.lengthFrames.coerceAtLeast(1)
-    val loop = project.loop
-    var draft by remember { mutableStateOf<PlaybackLoop?>(null) }
-    val shown = draft ?: loop
-    val primary = MaterialTheme.colorScheme.primary
-    val inactive = MaterialTheme.colorScheme.outline
-    val markerColor = MaterialTheme.colorScheme.tertiary
-    val currentTap by rememberUpdatedState(onTap)
-    PanelCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-        ) {
-            // Same filled circle as an active solo or mute.
-            TrackToggle(
-                checked = loop?.enabled == true,
-                icon = Res.drawable.ic_repeat,
-                description = Res.string.loop_toggle,
-                enabled = loop != null,
-                onToggle = { loop?.let { onLoopChange(it.copy(enabled = !it.enabled)) } }
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Canvas(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .pointerInput(length) {
-                            fun frameAt(x: Float) = (x.coerceIn(0f, size.width.toFloat()) / size.width * length).roundToLong()
-                            var anchor = 0L
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset ->
-                                    anchor = frameAt(offset.x)
-                                    draft = PlaybackLoop(anchor, anchor)
-                                },
-                                onHorizontalDrag = { change, _ ->
-                                    change.consume()
-                                    val frame = frameAt(change.position.x)
-                                    draft = PlaybackLoop(minOf(anchor, frame), maxOf(anchor, frame))
-                                },
-                                onDragEnd = {
-                                    draft?.takeIf { it.lengthFrames >= project.sampleRate / 2 }?.let(onLoopChange)
-                                    draft = null
-                                },
-                                onDragCancel = { draft = null }
-                            )
-                        }
-                        .pointerInput(length) {
-                            detectTapGestures { offset ->
-                                currentTap?.invoke((offset.x.coerceIn(0f, size.width.toFloat()) / size.width * length).roundToLong())
-                            }
-                        }
-                ) {
-                    shown?.takeIf { it.lengthFrames > 0 }?.let {
-                        val color = if (it.enabled) primary else inactive
-                        val topLeft = Offset(size.width * it.startFrames / length, 0f)
-                        val area = Size(size.width * it.lengthFrames / length, size.height)
-                        val corner = CornerRadius(8.dp.toPx())
-                        drawRoundRect(color.copy(alpha = 0.2f), topLeft, area, corner)
-                        drawRoundRect(color, topLeft, area, corner, style = Stroke(2.dp.toPx()))
-                    }
-                    markerFrames?.let { drawStartMarker(it.coerceIn(0, length), 0, length, markerColor) }
-                    playheadFrames?.let { drawPlaybackCursor(it.coerceIn(0, length), 0, length) }
-                }
-                val looping = shown?.takeIf { it.enabled && it.lengthFrames > 0 }
-                Text(
-                    text = when {
-                        looping != null -> formatResource(Res.string.loop_range,
-                            formatTime(looping.startFrames, project.sampleRate),
-                            formatTime(looping.endFrames, project.sampleRate)
-                        )
-                        shown != null -> stringResource(Res.string.loop_off)
-                        else -> stringResource(Res.string.loop_none)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (looping != null) primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
@@ -987,7 +898,6 @@ private fun TrackWaveform(
     peaks: FloatArray?,
     playheadFrames: Long?,
     markerFrames: Long?,
-    loop: PlaybackLoop?,
     color: Color,
     onSeek: ((Long) -> Unit)?,
     onLongPress: (() -> Unit)?,
@@ -995,26 +905,23 @@ private fun TrackWaveform(
 ) {
     val markerColor = MaterialTheme.colorScheme.tertiary
     val baseline = MaterialTheme.colorScheme.outlineVariant
-    val loopShade = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     // A contrasting colour, so the curve stands out from the waveform without covering it.
     val envelopeColor = MaterialTheme.colorScheme.tertiary
     // While playing, a tap continues playback at that point of the shared timeline; while stopped, it sets the marker.
     // The gesture keeps running across recompositions; it always calls the latest actions.
     val currentSeek by rememberUpdatedState(onSeek)
     val currentLongPress by rememberUpdatedState(onLongPress)
+    // A tap close to the shown marker removes it again.
+    val currentMarker by rememberUpdatedState(markerFrames)
     val seekModifier = if (onSeek != null && projectFrames > 0) {
         Modifier.pointerInput(projectFrames) {
             detectTapGestures(onLongPress = { currentLongPress?.invoke() }) { offset ->
-                currentSeek?.invoke((offset.x / size.width * projectFrames).toLong().coerceIn(0L, projectFrames))
+                currentSeek?.invoke(tappedTimelineFrame(offset.x, size.width, projectFrames, currentMarker))
             }
         }
     } else Modifier
     Canvas(modifier.then(seekModifier)) {
         val middle = size.height / 2
-        if (loop != null && projectFrames > 0) {
-            val left = size.width * loop.startFrames / projectFrames
-            drawRect(loopShade, Offset(left, 0f), Size(size.width * loop.lengthFrames / projectFrames, size.height))
-        }
         if (projectFrames <= 0) return@Canvas
         // The track spans only its audible part, so a later start (recorded at the marker, offset,
         // SoundCraft clip position) is visible even where the take begins with silence. Display only.

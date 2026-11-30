@@ -33,6 +33,9 @@ interface ProjectPlatform {
     /** Calibrated round-trip latency of [route] in project frames, or null if it was never measured. */
     fun latencyFrames(route: TransportRoute): Long?
 
+    /** The audio path the calibration of [route] measured, which a take must open on; 0 = no requirement. */
+    fun streamPath(route: TransportRoute): Int = 0
+
     /** Prepares the platform routing for a transport (e.g. a Bluetooth link); false if impossible. */
     suspend fun startRouting(route: TransportRoute): Boolean
 

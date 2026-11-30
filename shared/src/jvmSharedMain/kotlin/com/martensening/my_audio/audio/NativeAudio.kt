@@ -7,6 +7,10 @@ object NativeAudio {
     /** Fixed engine and project sample rate (`MultitrackEngine::kSampleRate`). */
     const val SAMPLE_RATE = 48_000
 
+    /** [lastStartError] values (`StreamPath.h`). */
+    const val START_FAILED = 1
+    const val START_PATH_DIFFERS = 2
+
     init {
         loadNativeEngine()
     }
@@ -33,17 +37,21 @@ object NativeAudio {
                              envelopes: Array<LongArray>, envelopeGains: Array<FloatArray>,
                              projectFrames: Long, targets: Array<String>): Boolean
 
-    /** Plays from [startFrame], or from the practice loop while it is active. */
+    /** Plays from [startFrame]. */
     external fun startPlayback(startFrame: Long, outputDeviceId: Int, bluetooth: Boolean): Boolean
 
     /**
      * Plays all tracks and records the microphone into a new WAV file at [path]. The take starts
      * [countInFrames] before project frame [startFrame] so the metronome can count in. [inputChannel] as for
-     * [runCalibrationSession]; the take is always mono.
+     * [runCalibrationSession]; the take is always mono. [streamPath] is the calibrated path the streams must open
+     * on (`StreamPath.h`); if they do not, even after retrying, the take does not start.
      */
     external fun startRecording(path: String, referencePath: String, startFrame: Long, countInFrames: Long,
                                 outputDeviceId: Int, inputDeviceId: Int, handsFreeInput: Boolean, bluetooth: Boolean,
-                                inputChannel: Int): Boolean
+                                inputChannel: Int, streamPath: Int): Boolean
+
+    /** Why the last [startRecording] failed: [START_FAILED] or [START_PATH_DIFFERS]. */
+    external fun lastStartError(): Int
 
     /**
      * Live audition: the microphone through the monitor chain to the output, nothing else played or recorded.
@@ -81,6 +89,9 @@ object NativeAudio {
     /** Metronome click on top of the mix; takes effect immediately, also while a stream runs. */
     external fun setMetronome(enabled: Boolean, bpm: Float, volume: Float)
 
+    /** Playback level of the mix (linear); the click, the monitored input and rendered mixes keep theirs. */
+    external fun setMasterVolume(volume: Float)
+
     /** Exactly what playback would output (mix plus audible click); empty while a stream runs. */
     external fun renderedMix(): FloatArray
 
@@ -89,9 +100,6 @@ object NativeAudio {
 
     /** Jumps a running playback to [frame]; ignored while recording. */
     external fun seekPlayback(frame: Long)
-
-    /** Practice loop of the playback, [start, end) in project frames; end <= start switches it off. */
-    external fun setLoop(start: Long, end: Long)
 
     /** Name, category and original description of every Airwindows effect, in catalog order. */
     external fun airwindowsCatalog(): Array<String>

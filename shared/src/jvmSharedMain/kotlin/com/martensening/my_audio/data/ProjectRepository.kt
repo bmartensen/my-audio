@@ -73,6 +73,7 @@ class ProjectRepository(root: File) {
             name = settings.name ?: take.name,
             volume = settings.volume,
             muted = false,
+            recordedMuted = settings.muted,
             solo = settings.solo,
             pan = settings.pan,
             effects = settings.effects,
@@ -83,7 +84,8 @@ class ProjectRepository(root: File) {
 
     /**
      * Removes only the audio of the last track, which is the record track while no empty one follows it. Its
-     * settings stay as the empty record track, so the next take runs through the same effects. The files stay
+     * settings stay as the empty record track, so the next take runs through the same effects, muted as the
+     * deleted take's record track was. The files stay
      * until [deleteOrphanedFiles], so undo can bring the take back while the project is open.
      */
     @Synchronized
@@ -126,11 +128,9 @@ class ProjectRepository(root: File) {
     }
 
     @Synchronized
-    fun setMasterChain(projectId: Long, chain: List<EffectSlot>): Project? =
-        update(projectId) { it.copy(masterChain = chain.take(EffectSlot.MAX_PER_CHAIN)) }
-
-    @Synchronized
-    fun setLoop(projectId: Long, loop: PlaybackLoop?): Project? = update(projectId) { it.copy(loop = loop) }
+    fun setMaster(projectId: Long, chain: List<EffectSlot>, volume: Float): Project? = update(projectId) {
+        it.copy(masterChain = chain.take(EffectSlot.MAX_PER_CHAIN), masterVolume = volume.coerceIn(0f, Project.MAX_VOLUME))
+    }
 
     @Synchronized
     fun setNotes(projectId: Long, notes: String): Project? = update(projectId) { it.copy(notes = notes) }
@@ -143,6 +143,40 @@ class ProjectRepository(root: File) {
 
     @Synchronized
     fun setPreRoll(projectId: Long, preRoll: PreRoll): Project? = update(projectId) { it.copy(preRoll = preRoll) }
+
+    /**
+     * Puts the edited [track] back and inserts a copy right below it, named [copyName], with its own copies of the
+     * take, its reference and its cleaned take, and the same settings. One saved change, so one undo step removes the
+     * copy again; its files then stay until [deleteOrphanedFiles].
+     */
+    @Synchronized
+    fun duplicateTrack(projectId: Long, track: Track, copyName: String, nowMillis: Long = System.currentTimeMillis()): Project? {
+        val project = load(projectId) ?: return null
+        val index = project.tracks.indexOfFirst { it.id == track.id }
+        if (index < 0) return project
+        val stored = project.tracks[index]
+        val source = trackFile(projectId, stored)
+        if (!source.isFile) return null
+        val target = newTrackFile(projectId, nowMillis)
+        source.copyTo(target)
+        val reference = referenceFile(projectId, stored)?.takeIf { it.isFile }?.copyTo(referenceFileFor(target))
+        val copy = track.copy(
+            id = target.nameWithoutExtension.toLong(),
+            name = copyName,
+            fileName = target.name,
+            referenceFileName = reference?.name,
+            createdAtMillis = nowMillis
+        )
+        // The cleaned take depends on the latency; after a latency edit both tracks are cleaned again.
+        if (track.latency == stored.latency) {
+            cleanCacheFile(projectId, stored).takeIf { it.isFile }?.copyTo(cleanCacheFile(projectId, copy))
+        }
+        val tracks = project.tracks.toMutableList().apply {
+            set(index, track)
+            add(index + 1, copy)
+        }
+        return project.copy(tracks = tracks).also(::save)
+    }
 
     /** Removes a track from the project; its files stay until [deleteOrphanedFiles], like [deleteRecording]. */
     @Synchronized

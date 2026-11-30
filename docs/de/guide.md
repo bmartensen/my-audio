@@ -65,7 +65,6 @@ Kopfhörer sind beim Überspielen und Mithören immer die beste Wahl.
 Oben stehen **Zurück**, der Projektname, **Rückgängig**, **Notizen**, **Teilen** und **Projekteinstellungen**. **Rückgängig** nimmt jede Änderung im Projekt zurück, auch eine Aufnahme oder eine gelöschte Spur, solange das Projekt offen ist. Danach erscheint links daneben **Wiederholen**. Darunter folgen:
 
 - **Hinweis zur Einmessung**, falls die gewählten Geräte noch nicht eingemessen sind.
-- **Übungsschleife:** Ziehe auf der Leiste einen Bereich auf. Ein kurzes Tippen setzt die [Startmarke](#aufnehmen-und-abspielen). Der Knopf links schaltet die Schleife ein und aus, der Text zeigt ihren Bereich. Ist sie aktiv, beginnt **Abspielen** am Schleifenanfang und wiederholt den Bereich nahtlos.
 - **Master:** die Effekte auf dem ganzen Mix. Tippen öffnet sie (siehe [Master](#master)).
 - **Spuren** und ganz unten die **Aufnahmespur**.
 - **Transportleiste:** Zeit, Abspielen, Aufnehmen und Metronom.
@@ -97,12 +96,12 @@ Mit **Neue Spur** unter den Spuren bereitest du eine leere Aufnahmespur für den
 - **Effekte** (Wellensymbol) oder langer Druck öffnet ihre Einstellungen: Name, Effekte, Lautstärke und Panorama.
 - **Stumm** bedeutet bei der leeren Aufnahmespur: Das Mikrofon wird beim Aufnehmen nicht mitgehört. Hebst du die Stummschaltung auf, steht **Mithören** auf der Karte, und du hörst dich beim Aufnehmen durch ihre Effekte (siehe [Live mithören](#live-mithören)).
 
-Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann übernimmt die neue Spur Effekte und Eingangseinstellungen der letzten Aufnahme.
+Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann beginnt die neue Spur mit den Standardeinstellungen, ohne Effekte.
 
 ## Aufnehmen und Abspielen
 
-- **Startmarke:** Tippe im Stillstand auf die Schleifenleiste oder eine Wellenform. Abspielen und Aufnehmen beginnen dort, Stopp springt wieder zurück. Die Zeit zeigt die Marke an.
-- **Abspielen** startet an der Startmarke oder am Beginn der aktiven Schleife. Nochmal tippen stoppt.
+- **Startmarke:** Tippe im Stillstand auf eine Wellenform. Abspielen und Aufnehmen beginnen dort, Stopp springt wieder zurück. Tippe erneut auf die Marke, um sie zu entfernen. Die Zeit zeigt die Marke an.
+- **Abspielen** startet an der Startmarke. Nochmal tippen stoppt.
 - **Aufnehmen** startet einen Take an der Startmarke. Alle hörbaren Spuren laufen mit, die neue Spur wird gleichzeitig aufgenommen. Ist ein **Vorlauf** eingestellt, zählt erst ein stiller Countdown herunter. Ist das Metronom an, zählt es einen Takt vor.
 - **Metronom** öffnet die [Metronom-Einstellungen](#metronom).
 - Mit einem USB-Interface mit zwei Eingängen erscheint unter der Zeit die Wahl **Eingang 1**, **Eingang 2** oder **Eingang 1 und 2 gemischt**. Aufnahmen sind immer mono.
@@ -114,7 +113,7 @@ Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlau
 
 <img class="shot" src="{{ '/images/track-settings.png' | relative_url }}" alt="Spur-Einstellungen">
 
-Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Der **Stift** benennt die Spur um. **Fertig** übernimmt, **Abbrechen** verwirft alle Änderungen.
+Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Der **Stift** benennt die Spur um, **Spur duplizieren** daneben legt nach einer Rückfrage eine Kopie mit denselben Aufnahmen und Einstellungen direkt darunter an. **Fertig** übernimmt, **Abbrechen** verwirft alle Änderungen.
 
 **Eingang**
 - **Metronom entfernen** – nur bei Takes, die mit hörbarem Klick aufgenommen wurden: rechnet den mitaufgenommenen Klick heraus.
@@ -130,7 +129,7 @@ Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. 
 - Tippen auf den **Namen** klappt den Effekt mit seinen Reglern auf.
 
 **Kanal**
-- **Lautstärke** von stumm bis +6 dB.
+- **Lautstärke** von −60 dB bis +6 dB, ganz links stumm.
 - **Panorama** (bei Stereo-Importen **Balance**) von L 100 bis R 100.
 
 ## Effekte am Beispiel Hall
@@ -188,6 +187,8 @@ My Audio kann dein Mikrofon in Echtzeit durch Effekte schicken, während du spie
 <img class="shot dialog" src="{{ '/images/master.png' | relative_url }}" alt="Master-Effekte">
 
 Der Master bearbeitet den ganzen Mix – mit derselben Effektkette wie eine Spur, aber ohne Eingang und Kanal. Danach folgt immer eine feste Endstufe: Lautheit auf −14 LUFS und ein Begrenzer bei −1 dBFS. So klingen geteilte Mixe gleich laut.
+
+**Lautstärke** regelt, wie laut die Spuren beim Abspielen und Aufnehmen klingen, etwa passend zum Mithören. Geteilte Mixe bleiben davon unberührt.
 
 ## Lautstärkeverlauf
 
