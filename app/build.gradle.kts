@@ -62,8 +62,8 @@ android {
         // A separate app next to the installed release, with its own projects, so candidates can be debugged
         // on the contributor's phone without touching the release app or its data.
         debug {
-            // The application ID itself is set below: a suffix would always start with a dot.
-            versionNameSuffix = "-debug"
+            // The application ID itself is set below: a suffix would always start with a dot. The version name stays
+            // the release's, so About reads the same in both apps; the label tells them apart.
             manifestPlaceholders["appLabel"] = "My Audio (Debug)"
         }
         release {

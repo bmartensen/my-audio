@@ -123,7 +123,7 @@ Iterate with debug builds in the emulator or, next to the installed release, on 
 
 Gradle generates a local debug keystore when needed. No release credentials or expected-certificate fingerprint are required. The direct Gradle artifact is `app/build/outputs/apk/debug/app-debug.apk`.
 
-Debug builds are the separate app `com.martensening.my_audio_debug`, shown as "My Audio (Debug)", with version suffix `-debug`. It installs next to the release app (`com.martensening.my_audio`) and is debuggable (Kotlin and native, logcat). It has its own projects, calibration, effect library and settings: bring projects over as a project backup (share it from the release app, import it on Home) and calibrate once. Never uninstall the release app or install a debug build over it: uninstalling deletes its projects.
+Debug builds are the separate app `com.martensening.my_audio_debug`, shown as "My Audio (Debug)", with the same version name as the release. It installs next to the release app (`com.martensening.my_audio`) and is debuggable (Kotlin and native, logcat). It has its own projects, calibration, effect library and settings: bring projects over as a project backup (share it from the release app, import it on Home) and calibrate once. Never uninstall the release app or install a debug build over it: uninstalling deletes its projects.
 
 `tools/debug_launch.ps1 -Target phone` builds, installs and starts it ([launch helper](#device-checks)).
 
