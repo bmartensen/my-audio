@@ -48,10 +48,10 @@ Only when the contributor explicitly authorizes it; preparing, building or commi
 
 ## Guide screenshots
 
-Capture from the release candidate on the contributor's phone (raw size 1080 × 2424 on the reference Pixel 9) with a synthetic demo project (`tools/demo_project.py`), never private recordings:
+Capture the release candidate's code as the debug app on the contributor's phone (raw size 1080 × 2424 on the reference Pixel 9). It has its own data, so the home screen shows only synthetic demo projects (`tools/demo_project.py`, imported with **Import project**) and the release app and its projects stay untouched; never use private recordings:
 
-- Enable Android's status bar demo mode for the session and restore it afterwards; never delete or modify the contributor's own projects. Close dialogs with Cancel.
-- Keep raw captures in ignored `.work/guide-raw/` and run `python tools/crop_guide_images.py .work/guide-raw .work/guide-out`. It crops status/navigation bars, detects dialogs and stacks the portrait home screen from the list (with New project) and the record button, cutting the empty band between them. Adjust its boxes when a layout changes, inspect every output, then copy them to `docs/images/`.
-- Do not fabricate calibration results; keep the previous calibration image when no real calibration can be shown.
+- Enable Android's status bar demo mode and turn off heads-up notifications for the session, and restore both afterwards. Close dialogs with Cancel.
+- Calibrate the debug app once on the phone; do not fabricate calibration or tuner results (a tuner reading needs a real tone).
+- Keep raw captures in ignored `.work/guide-raw/` and run `.venv\Scripts\python.exe tools/crop_guide_images.py .work/guide-raw .work/guide-out` (`setup.ps1 -SkipAndroid -WithPython -InstallTools` creates the environment). It crops status/navigation bars, detects dialogs and stacks the portrait home screen from the list (with New project) and the record button, cutting the empty band between them. Adjust its boxes when a layout changes, inspect every output, then copy them to `docs/images/`.
 
 Preserve each image's aspect ratio (`.shots` uses `align-items: flex-start`). Remove images no page references. Check both languages at 320, 390 and 1440 px: no horizontal overflow, missing images or broken anchors, and working redirects.
