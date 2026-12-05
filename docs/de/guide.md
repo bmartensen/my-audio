@@ -8,7 +8,7 @@ permalink: /de/guide/
 
 # Anleitung
 
-My Audio ist ein Studio auf dem Smartphone. Du hältst eine Idee fest, nimmst Spur für Spur dazu auf, gibst Effekte dazu und teilst das Ergebnis. Diese Anleitung erklärt jeden Bildschirm. Die Bilder stammen von Android. Unter Windows sieht alles gleich aus und wird mit der Maus bedient.
+My Audio ist ein Studio auf dem Smartphone. Du hältst eine Idee fest, nimmst Spur für Spur dazu auf, gibst Effekte dazu und teilst das Ergebnis. Diese Anleitung erklärt jeden Bildschirm.
 
 Stand: My Audio {{ site.release }}. Die verfügbaren Installationsdateien stehen auf der [Download-Seite]({{ '/de/#download' | relative_url }}).
 
@@ -107,7 +107,9 @@ Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann begi
 - Mit einem USB-Interface mit zwei Eingängen erscheint unter der Zeit die Wahl **Eingang 1**, **Eingang 2** oder **Eingang 1 und 2 gemischt**. Aufnahmen sind immer mono.
 - Manche Interfaces geben trotz mehrerer Eingänge nur den ersten an My Audio weiter, dann wird nur dieser aufgenommen. Bleibt eine Aufnahme über einen anderen Eingang still, prüfe, ob dein Interface eine „Combine“-Funktion hat, die die Eingänge auf den ersten legt – oft in der Software des Herstellers am Computer.
 
-Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlauf wirken nur beim Abspielen und Teilen – du kannst sie jederzeit ändern. Auf Android laufen Wiedergabe und Aufnahme mit Benachrichtigung auch im Hintergrund und bei ausgeschaltetem Bildschirm weiter.
+Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlauf wirken nur beim Abspielen und Teilen – du kannst sie jederzeit ändern.
+
+Auf Android bleibt der Bildschirm beim Aufnehmen und Abspielen an. Schaltest du ihn aus, läuft beides mit Benachrichtigung im Hintergrund weiter. Hält My Audio unerwartet an, nennt eine Zeile den Grund, etwa „Gestoppt: Audiogeräte geändert.“
 
 ## Spur-Einstellungen
 
@@ -176,7 +178,7 @@ My Audio kann dein Mikrofon in Echtzeit durch Effekte schicken, während du spie
 1. **Beim Aufnehmen:** Hebe die Stummschaltung der leeren Aufnahmespur auf. Während der Aufnahme hörst du dich durch ihre Effekte, zusammen mit den anderen Spuren.
 2. **Beim Ausprobieren:** In der Bibliothek und in den Spur-Einstellungen startet **Live** das Mikrofon direkt durch den Effekt zum Ausgang – ohne Wiedergabe und ohne Aufnahme.
 
-<img class="shot dialog" src="{{ '/images/live-warning.png' | relative_url }}" alt="Rückfrage vor dem Mithören über Bluetooth">
+<img class="shot dialog" src="{{ '/images/live-warning.png' | relative_url }}" alt="Rückfrage vor dem Mithören über den Lautsprecher">
 
 - Verwende Kopfhörer. Am eingebauten Lautsprecher droht Rückkopplung (Pfeifen), über Bluetooth kommt der Klang deutlich verzögert an.
 - Die Aufnahme bleibt trocken. Gespeichert wird immer das unbearbeitete Mikrofon. Die Effekte wirken danach genau so wie beim Mithören.
@@ -265,7 +267,7 @@ Wechselst du auf ein neues Android-Telefon, nimmt die Datenübertragung von Andr
 
 <div class="shots">
   <img class="shot" src="{{ '/images/library.png' | relative_url }}" alt="Effekt-Bibliothek">
-  <img class="shot" src="{{ '/images/library-preview.png' | relative_url }}" alt="Probehören in der Bibliothek">
+  <img class="shot" src="{{ '/images/library-preview.png' | relative_url }}" alt="EQ beim Probehören in der Bibliothek">
 </div>
 
 Die Bibliothek enthält **EQ (My Audio)**, **Hall (My Audio)**, deine importierten Amp-Modelle und Boxen und 478 Airwindows-Effekte.

@@ -8,7 +8,7 @@ permalink: /en/guide/
 
 # Guide
 
-My Audio is a studio on your phone. Capture an idea, record track by track, add effects and share the result. This guide explains every screen. The screenshots show the German interface. On Windows everything looks the same and is operated with the mouse.
+My Audio is a studio on your phone. Capture an idea, record track by track, add effects and share the result. This guide explains every screen. The screenshots show the German interface.
 
 Guide version: My Audio {{ site.release }}. Available installers are listed on the [download page]({{ '/en/#download' | relative_url }}).
 
@@ -107,7 +107,9 @@ You can also press **Record** without preparing a track. The new track then star
 - With a USB interface with two inputs, the choice **Input 1**, **Input 2** or **Input 1 and 2 mixed** appears below the time. Recordings are always mono.
 - Some interfaces pass only their first input to My Audio even though they have several, so only that one is recorded. If a recording through another input stays silent, check whether your interface has a “Combine” function that routes the inputs to the first one – often in the manufacturer's software on a computer.
 
-Recordings are always saved without effects. Effects, volume and envelope only apply during playback and sharing – you can change them any time. On Android, playback and recording continue in the background with a notification, even with the screen off.
+Recordings are always saved without effects. Effects, volume and envelope only apply during playback and sharing – you can change them any time.
+
+On Android the screen stays on while recording and playing. If you turn it off, both continue in the background with a notification. If My Audio stops unexpectedly, one line names the reason, for example “Stopped: audio devices changed.”
 
 ## Track settings
 
@@ -176,7 +178,7 @@ My Audio can send your microphone through effects in real time while you play or
 1. **While recording:** unmute the empty record track. During recording you hear yourself through its effects, together with the other tracks.
 2. **While experimenting:** in the library and in the track settings, **Live** sends the microphone directly through the effect to the output – without playback and without recording.
 
-<img class="shot dialog" src="{{ '/images/live-warning.png' | relative_url }}" alt="Confirmation before monitoring over Bluetooth">
+<img class="shot dialog" src="{{ '/images/live-warning.png' | relative_url }}" alt="Confirmation before monitoring through the speaker">
 
 - Use headphones. The built-in speaker can cause feedback (squealing). Bluetooth adds a noticeable delay.
 - The recording stays dry. The raw microphone signal is always saved. The effects are applied afterwards exactly as heard while monitoring.
@@ -265,7 +267,7 @@ When you move to a new Android phone, Android's data transfer takes your project
 
 <div class="shots">
   <img class="shot" src="{{ '/images/library.png' | relative_url }}" alt="Effect library">
-  <img class="shot" src="{{ '/images/library-preview.png' | relative_url }}" alt="Auditioning in the library">
+  <img class="shot" src="{{ '/images/library-preview.png' | relative_url }}" alt="Auditioning the EQ in the library">
 </div>
 
 The library contains **EQ (My Audio)**, **Reverb (My Audio)**, your imported amp models and cabinets and 478 Airwindows effects.

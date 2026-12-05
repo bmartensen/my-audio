@@ -36,5 +36,4 @@ Automated tests are the verification ([development](development.md#build-and-tes
 - `native_tests.ps1` lists neither NAM nor a response file, so `stereo_mix_test` and `live_chain_test`, which link the Airwindows catalogue and `AmpCabinet.cpp` with NAM, fail on Windows at the command-line limit or at linking; they build through a response file with NAM added.
 - The Store package fails only the optional blocked-executables test of the App Certification Kit (`cmd`/`reg` strings in JARs, `CreateProcess` in the Java runtime), which matters only for Windows S mode.
 - SoundCraft approximates My Audio's EQ, compressor and reverb, so a bounced session is about 1.7 dB quieter than My Audio's −14 LUFS mix.
-- Guide screenshots date from 0.9.18 and 0.10.4; the calibration image is an earlier capture.
 - Pages is checked with a local Liquid/Markdown approximation, not a Jekyll build.

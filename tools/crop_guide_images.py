@@ -17,31 +17,31 @@ TOP = 150      # below the status bar
 BOTTOM = 2293  # above the navigation bar
 WIDTH = 540    # published width: half the phone's pixels, sharp on most screens
 
-# Full-screen views: (top, bottom) in phone pixels.
+# Full-screen views: (top, bottom) in phone pixels, or (left, top, right, bottom) for a part of a dialog.
 BOXES = {
     'project': (TOP, BOTTOM),
     'project-record-track': (795, 1830),
-    'effect-preview': (860, 1300),
+    'effect-preview': (42, 870, 1038, 1300),
     'envelope': (TOP, 2120),
-    'notes': (170, 1840),
-    'share': (TOP, 905),
-    'settings': (TOP, 1622),
+    'notes': (170, 1260),
+    'share': (TOP, 1000),
+    'settings': (TOP, 1560),
     'calibration': (TOP, 1520),
-    'library': (TOP, 1570),
-    'library-preview': (960, 1420),
+    'library': (TOP, 1485),
+    'library-preview': (815, 1285),
 }
 # Landscape views: (left, top, right, bottom) between the camera cutout, status bar and navigation bar.
 LANDSCAPE = (140, 80, 2290, 1080)
-# Portrait home: (top, bottom) bands that are stacked: header and list with New project (five projects; each
+# Portrait home: (top, bottom) bands that are stacked: header and list with New project (four projects; each
 # further project adds 189 px), then the record button.
-HOME_BANDS = [(TOP, 1471), (1950, 2275)]
+HOME_BANDS = [(TOP, 1282), (1950, 2275)]
 # Dialogs over a dimmed screen: wide effect dialogs (screen width minus margins) and standard dialogs.
 WIDE = (42, 1038, 82)      # dialog left, dialog right, column inside its padding
 NARROW = (120, 958, 160)
 DIALOGS = {'track-settings': WIDE, 'effect-reverb': WIDE, 'master': WIDE, 'effect-airwindows': WIDE,
            'metronome': NARROW, 'project-settings': NARROW, 'tuner': NARROW}
 # Fixed (left, top, right, bottom): short warnings, also on top of another dialog where detection does not fit.
-FIXED = {'live-warning': (151, 988, 929, 1482)}
+FIXED = {'live-warning': (158, 988, 921, 1482)}
 
 
 def luminance(pixel):
@@ -110,7 +110,8 @@ def main(source, target):
         elif name == 'project-landscape':
             result = image.crop(LANDSCAPE)
         elif name in BOXES:
-            result = image.crop((0, *BOXES[name][:1], image.width, BOXES[name][1]))
+            box = BOXES[name]
+            result = image.crop(box if len(box) == 4 else (0, box[0], image.width, box[1]))
         elif name in DIALOGS:
             left, right, column = DIALOGS[name]
             y0, y1 = dialog_box(image, column)
