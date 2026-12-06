@@ -2,6 +2,13 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/README.md).
 
+## 0.12.0
+
+- **Setlists** take your songs on stage: **New → Setlist** on the home screen plays your projects in order, with their notes. Add projects, drag them into order, and the next song is ready when one ends.
+- Android: band members can follow the notes on their own phones. Open the setlist for joining with the group icon; others choose **New → Join setlist** and see the current song's notes where you are. The phones connect directly, without internet, and keep nothing. While anyone follows, leaving and removing songs ask first.
+- Android: **Settings → Your name** sets the name others see when you join a setlist.
+- **New** on the home screen replaces **New project** and offers Project, Setlist and Join setlist.
+
 ## 0.11.7
 
 - A stop you did not ask for keeps its message on screen until you tap it, so you notice it even while playing. A stop by the system now names that as its reason.

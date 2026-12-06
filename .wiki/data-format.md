@@ -93,6 +93,19 @@ The example shows the slot shape; the native catalogue defines each Airwindows p
 
 Format 1/2 enabled EQ/compressor becomes `myaudio.eq`, preserving a disabled subcomponent's parameters; enabled reverb follows as `myaudio.reverb`. Disabled effects create no slot. Native comparison tests establish sample-identical migration for the supported signal paths. Save the migrated representation only when the project changes; opening alone does not rewrite files.
 
+## Setlists (0.12)
+
+```text
+setlists/<setlist-id>.json     # next to projects/, one file per setlist
+```
+
+```json
+{ "version": 1, "id": 1796600000100, "name": "Friday gig", "createdAtMillis": 1796600000100,
+  "songs": [ { "projectId": 1796600000000 }, { "projectId": 1796600000001 } ] }
+```
+
+A setlist only refers to projects by ID; the order of `songs` is the playing order and a project may appear more than once. Deleting a project removes its entries from every setlist; an entry whose project is missing is shown as deleted and plays nothing. Unknown fields are kept at setlist and song level like in projects, and a newer `version` is rejected. Setlists are written to a temporary file and renamed. They travel with Android device backups like projects, but not in project backups; shared notes are never stored on participants' devices. [Setlist.kt](../shared/src/commonMain/kotlin/com/martensening/my_audio/data/Setlist.kt) defines the format.
+
 ## Archives and exports
 
 - Backup ZIP: project.json, referenced original WAVs and reference WAVs, no caches. Import assigns a new project ID, accepts only validated expected entries and rejects missing takes or unsupported versions.

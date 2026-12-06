@@ -9,6 +9,8 @@ junit = "4.13.2"
 lifecycle = "2.11.0"
 orgJson = "20240303"
 oboe = "1.11.0"
+# Newer lines need core library desugaring (19.4), Kotlin 2.4 metadata (19.5) or add ARCore (19.5.1).
+playServicesNearby = "19.3.0"
 # Compose Multiplatform 1.12.2 maps to Jetpack Compose 1.12.1 / Material 3 1.4.0 (= composeBom above).
 composeMultiplatform = "1.12.2"
 composeMultiplatformMaterial3 = "1.9.0"
@@ -29,6 +31,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 oboe = { module = "com.google.oboe:oboe", version.ref = "oboe" }
+play-services-nearby = { module = "com.google.android.gms:play-services-nearby", version.ref = "playServicesNearby" }
 cmp-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 cmp-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 cmp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }

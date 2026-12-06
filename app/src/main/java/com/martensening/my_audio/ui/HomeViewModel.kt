@@ -12,6 +12,7 @@ import com.martensening.my_audio.audio.NativeAudio
 import com.martensening.my_audio.data.Project
 import com.martensening.my_audio.data.ProjectArchive
 import com.martensening.my_audio.data.ProjectRepository
+import com.martensening.my_audio.data.Setlist
 import com.martensening.my_audio.data.get
 import java.io.File
 import java.nio.charset.Charset
@@ -35,6 +36,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Null until the first load finished. */
     val projects: StateFlow<List<Project>?> = _projects.asStateFlow()
 
+    private val _setlists = MutableStateFlow<List<Setlist>?>(null)
+
+    /** Null until the first load finished. */
+    val setlists: StateFlow<List<Setlist>?> = _setlists.asStateFlow()
+
     private val _importing = MutableStateFlow(false)
 
     /** True while a ZIP is being imported; the import icon shows progress meanwhile. */
@@ -53,7 +59,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rename(project: Project, name: String) = launchIo { repository.rename(project.id, name) }
 
+    /** Also removes the project's entries from the setlists. */
     fun delete(project: Project) = launchIo { repository.delete(project.id) }
+
+    fun createSetlist(name: String, onCreated: (Setlist) -> Unit) {
+        viewModelScope.launch {
+            val setlist = withContext(Dispatchers.IO) { repository.setlists.create(name, System.currentTimeMillis()) }
+            onCreated(setlist)
+        }
+    }
+
+    fun renameSetlist(setlist: Setlist, name: String) = launchIo { repository.setlists.rename(setlist.id, name) }
+
+    fun deleteSetlist(setlist: Setlist) = launchIo { repository.setlists.delete(setlist.id) }
 
     /**
      * Imports a ZIP as a new project: a backup when it holds `project.json`, a SoundCraft session when it holds a
@@ -158,10 +176,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun launchIo(change: () -> Unit) {
         viewModelScope.launch {
-            _projects.value = withContext(Dispatchers.IO) {
+            val (projects, setlists) = withContext(Dispatchers.IO) {
                 change()
-                repository.list()
+                repository.list() to repository.setlists.list()
             }
+            _projects.value = projects
+            _setlists.value = setlists
         }
     }
 }

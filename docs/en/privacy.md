@@ -8,7 +8,7 @@ permalink: /en/privacy/
 
 # Privacy policy
 
-Valid as of 26 November 2026. This policy covers the **My Audio** app (Android and Windows), its downloads on GitHub and in the Microsoft Store and this website on GitHub Pages. The German version is authoritative.
+Valid as of 6 December 2026. This policy covers the **My Audio** app (Android and Windows), its downloads on GitHub and in the Microsoft Store and this website on GitHub Pages. The German version is authoritative.
 
 ## 1. Controller
 
@@ -25,13 +25,23 @@ My Audio works entirely on your device. It needs no account, contains no adverti
 
 - **Recordings, imported audio files, projects and notes** are stored locally: on Android in the app's private storage, on Windows in *Documents/My Audio*.
 - **Sharing and backups** only happen when you start them. The file goes to the app or location you choose. That provider's terms apply to its processing.
-- **Android backup and transfer:** if you have set up a device backup in Android's settings, Android may include your projects and effect library in that backup, and a transfer to a new phone takes them along. Calibration and device settings stay on the phone. You control this in the system settings. Your backup provider's terms apply (usually Google).
+- **Android backup and transfer:** if you have set up a device backup in Android's settings, Android may include your projects, setlists and effect library in that backup, and a transfer to a new phone takes them along. Calibration and device settings stay on the phone. You control this in the system settings. Your backup provider's terms apply (usually Google).
+
+**Sharing a setlist with nearby phones (Android)**
+
+When you open a setlist for joining, band members can follow its notes on their phones. The phones connect directly to each other over Bluetooth and Wi-Fi, without the internet and without a server of the provider.
+
+- **What is transferred:** the setlist's name, the song titles, the notes of the current song with their text size, the scroll position, and the name a participant enters when joining. Before the connection, nearby phones see the setlist's name.
+- **Nothing is stored on participants' phones.** The notes are shown only while connected and are gone when the participant leaves or the host closes the setlist.
+- **Google Play services** provides the connection (Nearby Connections) on the phone. The data goes directly from phone to phone; My Audio does not send it to Google. Google Play services is part of your Android system and is operated by Google under its own [privacy policy](https://policies.google.com/privacy).
+- The legal basis is your request to share the setlist or to join it (Art. 6(1)(b) and (f) GDPR).
 
 **Android permissions**
 
 - **Microphone:** for recording, calibration, the tuner and live monitoring. The microphone is only open at those times.
 - **Notifications and foreground service:** so playback and recording continue in the background and with the screen off, with a visible notification.
 - **Modify audio settings:** to use the selected playback device and microphone, such as a USB interface or a Bluetooth headset.
+- **Nearby devices** (on Android 12 and older also location): only to share a setlist or join one. Android asks when you first do so. My Audio does not determine your location.
 
 Links in **About My Audio** (website, privacy, e-mail) open your browser or e-mail app. Sections 3 and 5 apply.
 
@@ -69,6 +79,6 @@ You may lodge a complaint with a data protection supervisory authority (Art. 77 
 
 No automated decision-making or profiling (Art. 22 GDPR) takes place.
 
-## 7. Changes
+## 8. Changes
 
 If the app, its distribution or legal requirements change, we update this policy. The current version is always on this page.

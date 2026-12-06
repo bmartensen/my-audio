@@ -27,6 +27,7 @@ import com.martensening.my_audio.R
 import androidx.compose.runtime.collectAsState
 import com.martensening.my_audio.audio.AudioSettings
 import com.martensening.my_audio.audio.CalibrationStore
+import com.martensening.my_audio.share.ParticipantName
 import com.martensening.my_audio.ui.theme.MyAudioTheme
 
 @Composable
@@ -44,7 +45,18 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit) {
     val context = LocalContext.current
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
-    SettingsContent(onBack, onOpenCalibration, summary, version, onOpenAbout = { aboutOpen = true }) {
+    var participantName by remember { mutableStateOf(ParticipantName.get(context)) }
+    var nameOpen by rememberSaveable { mutableStateOf(false) }
+    SettingsContent(onBack, onOpenCalibration, summary, version, onOpenAbout = { aboutOpen = true },
+        setlists = {
+            // The name others see when this phone joins a setlist; Join setlist starts with it.
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.share_your_name)) },
+                supportingContent = { Text(participantName) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_group), contentDescription = null) },
+                modifier = Modifier.clickable { nameOpen = true }
+            )
+        }) {
         AudioDevicePreferences()
         // Styled like the calibration entry: icon, title and the choice, no explanation (that is in the guide).
         ListItem(
@@ -54,12 +66,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit) {
         )
     }
     if (aboutOpen) AboutDialog(version = version, onDismiss = { aboutOpen = false })
+    if (nameOpen) {
+        RenameDialog(
+            title = stringResource(R.string.share_your_name),
+            initialName = participantName,
+            onSave = {
+                ParticipantName.set(context, it)
+                participantName = ParticipantName.get(context)
+            },
+            onDismiss = { nameOpen = false }
+        )
+    }
 }
 
 @Composable
 private fun SettingsContent(onBack: () -> Unit, onOpenCalibration: () -> Unit,
                             calibrationSummary: String, version: String, onOpenAbout: () -> Unit,
-                            audioDevices: @Composable () -> Unit) {
+                            setlists: @Composable () -> Unit = {}, audioDevices: @Composable () -> Unit) {
     Scaffold(
         topBar = { BackTopAppBar(title = stringResource(R.string.settings_title), onBack = onBack) }
     ) { innerPadding ->
@@ -78,6 +101,8 @@ private fun SettingsContent(onBack: () -> Unit, onOpenCalibration: () -> Unit,
                 trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenCalibration)
             )
+            SectionLabel(stringResource(R.string.settings_section_setlists))
+            setlists()
             SectionLabel(stringResource(R.string.settings_section_info))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.about_title)) },

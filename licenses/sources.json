@@ -30,6 +30,11 @@
     "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87"
   },
   {
+    "file": "google-play-services-notices.txt",
+    "source": "third_party_licenses.txt inside com.google.android.gms play-services-nearby 19.3.0, -base 18.5.0, -basement 18.4.0 and -tasks 18.2.0 AARs; identical texts grouped",
+    "sha256": "003557ad38bbe91bd35f40229569b80572285501060373bfc66362956f831fcd"
+  },
+  {
     "file": "gradle-LICENSE.txt",
     "source": "https://raw.githubusercontent.com/gradle/gradle/v9.4.1/LICENSE",
     "sha256": "cf234c4188d773406f640bf89be680d9288f40ff96901c70d643fcea96ad46df"

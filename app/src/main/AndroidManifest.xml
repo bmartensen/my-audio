@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -8,6 +9,24 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Shared setlist notes (Nearby Connections): Bluetooth and Wi-Fi between nearby phones, no internet.
+         Requested at runtime only when a setlist is opened for joining or joined. -->
+    <!-- Google Play services checks both on every Android version, unlike the documented maxSdkVersion 32. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <!-- Older Android versions ignore the permissions they do not know. Without neverForLocation, Google Play
+         services also requires location for discovery on Android 13 and later. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" tools:targetApi="31" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
 
     <application
         android:allowBackup="true"
@@ -29,6 +48,8 @@
             </intent-filter>
         </activity>
 
+        <!-- Part of the Nearby library for exposure notifications, which My Audio does not use. -->
+        <service android:name="com.google.android.gms.nearby.exposurenotification.WakeUpService" tools:node="remove" tools:ignore="MissingClass" />
         <service android:name=".audio.AudioTransportService"
             android:exported="false" android:foregroundServiceType="mediaPlayback|microphone" />
 

@@ -29,6 +29,7 @@ Guide version: My Audio {{ site.release }}. Available installers are listed on t
 - [Metronome](#metronome)
 - [Project settings](#project-settings)
 - [Tuner](#tuner)
+- [Setlists](#setlists)
 - [Sharing and backups](#sharing-and-backups)
 - [SoundCraft](#soundcraft)
 - [Effect library](#effect-library)
@@ -49,11 +50,11 @@ Headphones are always the best choice when overdubbing or monitoring.
 
 ## Home screen
 
-<img class="shot" src="{{ '/images/home.png' | relative_url }}" alt="Home screen with projects, New project and record button">
+<img class="shot" src="{{ '/images/home.png' | relative_url }}" alt="Home screen with projects, a setlist, New and the record button">
 
 - **Project card:** tap to open the project. Below it you see the number of tracks and the length. The pencil renames the project. The trash deletes it, including all recordings.
 - **Record button (red):** creates a project named after the date and time and starts the first recording.
-- **New project** below the list creates an empty project without recording.
+- **New** below the list creates an empty **Project**, a [**Setlist**](#setlists) or, on Android, lets you **Join setlist** of a band member nearby.
 - **Effect library** (wave icon): all effects for browsing and selecting, see [Effect library](#effect-library).
 - **Import project** (down arrow): opens a ZIP file. A backup from **Share → Back up project** is restored as a project. A zipped SoundCraft session becomes a project with every track at its position. A ZIP with audio files (MP3, Ogg, WAV) becomes a new project with one track per file. A leading number in the file name ("01 Drums.wav") determines the order.
 - **Settings** (gear): devices, audio buffer, calibration and info.
@@ -240,6 +241,27 @@ A recorded click can be removed later with **Remove metronome** in the track set
 
 Play an open string. The tuner detects the string automatically (standard tuning E–A–D–G–B–E, A = 440 Hz) or you tap a string. The scale shows the deviation in cents. Within ±5 cents it reads **In tune**.
 
+## Setlists
+
+<img class="shot" src="{{ '/images/setlist.png' | relative_url }}" alt="Setlist with three songs, the current one highlighted, and the Play button">
+
+A setlist plays your projects in order on stage and shows their notes.
+
+- **Create:** **New → Setlist** on the home screen. The pencil renames it, the trash deletes it; its projects stay.
+- **Songs:** **Add project** adds an existing project, also more than once. The handle changes the order, the **X** removes a song.
+- **Playing:** tap a song to make it current. **Play** shows the notes and plays the song with its own mix. **Stop** keeps the song; at the end of a song the next one is ready. A project without tracks only scrolls its notes; **Stop** moves on.
+- **Notes** keep the project's font size and scrolling from its [project settings](#project-settings).
+
+### Shared notes (Android)
+
+<img class="shot" src="{{ '/images/setlist-share.png' | relative_url }}" alt="Host dialog with one participant, Stop sharing and Everyone’s in">
+
+Band members follow the notes on their own phones, connected directly over Bluetooth and Wi-Fi, without internet.
+
+- **Host:** the group icon opens the setlist for joining and lists who joined. **Everyone’s in** lets nobody new in. The number on the icon counts connected phones and turns red when someone loses the connection.
+- **Participants:** **New → Join setlist**, then tap the host's setlist. You see the notes where the host is, otherwise the song list. The magnifiers change only your font size. **Leave** returns to the home screen; you can rejoin while the host shares. Your name is set under **Settings**.
+- While anyone follows, stopping, leaving and removing a song ask first. Only the host plays audio; nothing is stored on participants' phones.
+
 ## Sharing and backups
 
 <img class="shot wide" src="{{ '/images/share.png' | relative_url }}" alt="Share menu">
@@ -297,6 +319,7 @@ An amp model is a profile of a real amplifier or pedal, learned with the [Neural
   - **Short** reduces the delay during live monitoring, but may cause clicks and dropouts.
   - **Long** is the most robust when you hear clicks – with slightly more delay.
 - **Latency calibration:** shows the measured latency and opens the calibration.
+- **Your name** (Android, under *Setlists*): the name others see when you [join a setlist](#shared-notes-android); the device name until you change it.
 
 ## Latency calibration
 
@@ -320,7 +343,7 @@ The Windows version has the same functions and layout, operated with mouse and k
 
 ## Data and privacy
 
-My Audio needs no account and no internet service. Projects stay on your device (Android: private app storage, Windows: *Documents/My Audio*). What you share is your choice through **Share**. Backups contain all original recordings. Details are in the [privacy policy]({{ '/en/privacy/' | relative_url }}).
+My Audio needs no account and no internet service. Projects stay on your device (Android: private app storage, Windows: *Documents/My Audio*). What you share is your choice through **Share**. Backups contain all original recordings. Shared setlist notes go directly to nearby phones and are not stored there. Details are in the [privacy policy]({{ '/en/privacy/' | relative_url }}).
 
 ---
 

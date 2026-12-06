@@ -53,8 +53,13 @@ class AudioTransportService : Service() {
         try {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.audio_channel), NotificationManager.IMPORTANCE_LOW))
+            // A song of a setlist leads back to its setlist.
+            val setlistId = request.session.setlistId
             val open = Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_PROJECT_ID, request.session.projectId)
+                .apply {
+                    if (setlistId != null) putExtra(MainActivity.EXTRA_SETLIST_ID, setlistId)
+                    else putExtra(MainActivity.EXTRA_PROJECT_ID, request.session.projectId)
+                }
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val stop = PendingIntent.getService(this, 1, Intent(this, AudioTransportService::class.java).setAction(ACTION_STOP),

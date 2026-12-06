@@ -18,7 +18,7 @@ The app confirms the start by logging Ready[<token>] once its first frame is lai
 param(
     [ValidateSet('auto','phone','emulator')][string]$Target = 'auto',
     [string]$Device,
-    [ValidatePattern('^(home|settings|calibration|project/\d+)$')][string]$Screen = 'home',
+    [ValidatePattern('^(home|settings|calibration|project/\d+|setlist/\d+)$')][string]$Screen = 'home',
     [switch]$NoBuild,
     [string]$ScreenshotPath,
     [int]$ScreenshotDelaySeconds = 2

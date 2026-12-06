@@ -30,11 +30,14 @@ import com.martensening.my_audio.resources.Res
 import com.martensening.my_audio.resources.desktop_saved
 import com.martensening.my_audio.resources.import_failed
 import com.martensening.my_audio.resources.project_default_name
+import com.martensening.my_audio.resources.setlist_default_name
 import com.martensening.my_audio.ui.AboutDialog
 import com.martensening.my_audio.ui.HomeContent
 import com.martensening.my_audio.ui.LibraryContent
 import com.martensening.my_audio.ui.ProjectContent
 import com.martensening.my_audio.ui.ProjectSessions
+import com.martensening.my_audio.ui.SetlistContent
+import com.martensening.my_audio.ui.SetlistSessions
 import com.martensening.my_audio.ui.ShareRequest
 import com.martensening.my_audio.ui.showInstead
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +58,7 @@ private sealed interface Screen {
     data object Home : Screen
     data object Library : Screen
     data class Project(val id: Long, val autoRecord: Boolean) : Screen
+    data class Setlist(val id: Long) : Screen
 }
 
 /**
@@ -106,6 +110,12 @@ fun DesktopApp(window: Frame, version: String, aboutOpen: MutableState<Boolean>)
                     home.create(getString(Res.string.project_default_name, now())) { screen = Screen.Project(it.id, false) }
                 }
             },
+            onNewSetlist = {
+                scope.launch {
+                    home.createSetlist(getString(Res.string.setlist_default_name, now())) { screen = Screen.Setlist(it.id) }
+                }
+            },
+            onOpenSetlist = { screen = Screen.Setlist(it) },
             onOpenSettings = { settingsOpen = true },
             onOpenLibrary = { screen = Screen.Library }
         )
@@ -138,6 +148,14 @@ fun DesktopApp(window: Frame, version: String, aboutOpen: MutableState<Boolean>)
             settingsOpen = settingsOpen,
             onOpenSettings = { settingsOpen = true }
         )
+        is Screen.Setlist -> {
+            val session = remember(current.id) { SetlistSessions.get(platform, current.id) }
+            val snackbarHostState = remember { SnackbarHostState() }
+            SetlistContent(session = session, snackbarHostState = snackbarHostState, onBack = {
+                screen = Screen.Home
+                home.refresh()
+            })
+        }
     }
     if (settingsOpen) DesktopSettingsDialog(
         devices, calibration,
@@ -158,6 +176,8 @@ private fun DesktopHomeScreen(
     onOpenProject: (Long, Boolean) -> Unit,
     onRecord: () -> Unit,
     onNewProject: () -> Unit,
+    onNewSetlist: () -> Unit,
+    onOpenSetlist: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit
 ) {
@@ -201,6 +221,11 @@ private fun DesktopHomeScreen(
         onOpenProject = { onOpenProject(it.id, false) },
         onRename = home::rename,
         onDelete = home::delete,
+        setlists = home.setlists,
+        onNewSetlist = onNewSetlist,
+        onOpenSetlist = { onOpenSetlist(it.id) },
+        onRenameSetlist = home::renameSetlist,
+        onDeleteSetlist = home::deleteSetlist,
         modifier = Modifier.fillMaxSize().dragAndDropTarget(
             shouldStartDragAndDrop = { it.dragData() is DragData.FilesList },
             target = dropTarget
