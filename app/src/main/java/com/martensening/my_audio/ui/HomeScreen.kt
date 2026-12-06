@@ -24,9 +24,12 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenProject: (id: Long, autoRecord: Boolean) -> Unit,
+    onOpenSetlist: (id: Long) -> Unit,
+    onJoinSetlist: () -> Unit,
     viewModel: HomeViewModel = viewModel()
 ) {
     val projects by viewModel.projects.collectAsState()
+    val setlists by viewModel.setlists.collectAsState()
     val importing by viewModel.importing.collectAsState()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -35,11 +38,19 @@ fun HomeScreen(
     val permissionMissing = stringResource(R.string.error_microphone_permission)
 
     LaunchedEffect(Unit) { viewModel.refresh() }
+    // A setlist the user had joined was ended by its host.
+    val setlistEnded = stringResource(R.string.share_ended)
+    LaunchedEffect(Unit) {
+        if (com.martensening.my_audio.share.SetlistGuest.endedMessagePending) {
+            com.martensening.my_audio.share.SetlistGuest.endedMessagePending = false
+            snackbarHostState.showSnackbar(setlistEnded)
+        }
+    }
 
-    fun defaultName(): String {
+    fun defaultName(resource: Int = R.string.project_default_name): String {
         val now = Date()
         return resources.getString(
-            R.string.project_default_name,
+            resource,
             DateFormat.getMediumDateFormat(context).format(now) + " " + DateFormat.getTimeFormat(context).format(now)
         )
     }
@@ -78,7 +89,13 @@ fun HomeScreen(
         onNewProject = { viewModel.createProject(defaultName()) { onOpenProject(it.id, false) } },
         onOpenProject = { onOpenProject(it.id, false) },
         onRename = viewModel::rename,
-        onDelete = viewModel::delete
+        onDelete = viewModel::delete,
+        setlists = setlists,
+        onNewSetlist = { viewModel.createSetlist(defaultName(R.string.setlist_default_name)) { onOpenSetlist(it.id) } },
+        onOpenSetlist = { onOpenSetlist(it.id) },
+        onRenameSetlist = viewModel::renameSetlist,
+        onDeleteSetlist = viewModel::deleteSetlist,
+        onJoinSetlist = onJoinSetlist
     )
 }
 

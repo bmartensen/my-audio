@@ -83,12 +83,16 @@ class MainActivity : ComponentActivity() {
 
     private fun handleProjectIntent(intent: Intent) {
         val projectId = intent.getLongExtra(EXTRA_PROJECT_ID, -1)
+        val setlistId = intent.getLongExtra(EXTRA_SETLIST_ID, -1)
         if (projectId > 0) debugRoute.value = Route.Project(projectId)
+        if (setlistId > 0) debugRoute.value = Route.Setlist(setlistId)
         intent.removeExtra(EXTRA_PROJECT_ID)
+        intent.removeExtra(EXTRA_SETLIST_ID)
     }
 
     companion object {
         const val EXTRA_PROJECT_ID = "audioProjectId"
+        const val EXTRA_SETLIST_ID = "audioSetlistId"
         const val DEBUG_TAG = "MyAudioDebug"
         const val EXTRA_DEBUG_REQUEST_ID = "debugRequestId"
         const val EXTRA_DEBUG_SCREEN = "debugScreen"

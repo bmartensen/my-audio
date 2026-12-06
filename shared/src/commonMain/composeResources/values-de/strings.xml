@@ -286,6 +286,7 @@
     <string name="calibration_instruction_desktop">Oben Wiedergabegerät und Mikrofon wählen, für Ruhe sorgen und die Lautstärke gut hörbar einstellen.</string>
     <string name="desktop_saved">Gespeichert: %1$s</string>
 
+    <string name="settings_section_setlists">Setlists</string>
     <string name="settings_section_info">Info</string>
     <string name="about_title">Über My Audio</string>
     <string name="about_summary">Version %1$s · Mitwirkende, Kontakt, Lizenzen</string>
@@ -304,6 +305,48 @@
     <string name="input_channel_first">Eingang 1</string>
     <string name="input_channel_second">Eingang 2</string>
     <string name="input_channel_both">Eingang 1 und 2 gemischt</string>
+    <string name="home_new">Neu</string>
+    <string name="new_project">Projekt</string>
+    <string name="new_project_summary">Aufnehmen und mischen</string>
+    <string name="new_setlist">Setlist</string>
+    <string name="new_setlist_summary">Songs der Reihe nach</string>
+    <string name="join_setlist">Setlist beitreten</string>
+    <string name="join_setlist_summary">Notizen eines Hosts folgen</string>
+    <string name="setlist_default_name">Setlist %1$s</string>
+    <string name="setlist_rename_title">Setlist umbenennen</string>
+    <string name="setlist_delete_question">Setlist löschen?</string>
+    <string name="setlist_delete_info">„%1$s“ wird gelöscht. Die Projekte bleiben.</string>
+    <plurals name="setlist_summary">
+        <item quantity="one">%1$d Song · %2$s</item>
+        <item quantity="other">%1$d Songs · %2$s</item>
+    </plurals>
+    <string name="setlist_empty">Noch keine Songs</string>
+    <string name="setlist_add_project">Projekt hinzufügen</string>
+    <string name="setlist_remove_song">Aus Setlist entfernen</string>
+    <string name="setlist_missing_project">Projekt gelöscht</string>
+    <string name="setlist_remove_question">Aus Setlist entfernen?</string>
+    <string name="setlist_remove_info">„%1$s“ wird aus der Setlist entfernt. Das Projekt bleibt.</string>
+    <string name="setlist_remove_confirm">Entfernen</string>
+    <string name="share_open">Zum Beitreten öffnen</string>
+    <string name="share_everyone_in">Alle dabei</string>
+    <string name="share_stop">Teilen beenden</string>
+    <string name="share_stop_question">Teilen beenden?</string>
+    <string name="share_stop_info">Alle Teilnehmenden verlassen die Setlist.</string>
+    <string name="share_stop_confirm">Beenden</string>
+    <string name="share_leave">Verlassen</string>
+    <string name="share_leave_question">Setlist verlassen?</string>
+    <string name="share_ended">Setlist beendet.</string>
+    <plurals name="share_participants">
+        <item quantity="one">%1$d Person dabei</item>
+        <item quantity="other">%1$d Personen dabei</item>
+    </plurals>
+    <string name="share_nobody">Noch niemand beigetreten</string>
+    <string name="share_your_name">Dein Name</string>
+    <string name="share_searching">Suche in der Nähe …</string>
+    <string name="share_connecting">Verbinde …</string>
+    <string name="share_reconnecting">Verbindung verloren. Verbinde neu …</string>
+    <string name="share_permission">Beitreten braucht Zugriff auf Geräte in der Nähe.</string>
+    <string name="share_unavailable">Verbindungen in der Nähe sind nicht verfügbar.</string>
     <string name="home_new_project">Neues Projekt</string>
     <string name="effect_level_match">Pegel ausgleichen</string>
     <string name="effect_level_match_summary">Lautheit bleibt mit eingeschaltetem Effekt gleich</string>
@@ -314,7 +357,7 @@
     <string name="effect_audition_source_track">Ein Ausschnitt dieser Spur läuft in Schleife</string>
     <string name="effect_audition_source_mix">Ein Ausschnitt des Mixes läuft in Schleife</string>
     <string name="effect_audition_source_sample">Der Beispielklang läuft in Schleife</string>
-    <string name="about_community_credit">Mit Dank an die Menschen hinter Kotlin, Compose, AndroidX, Material Icons, Oboe, Airwindows, miniaudio, Opus, LAME, Skia und OpenJDK. Vollständige Credits und Lizenzhinweise stehen unten.</string>
+    <string name="about_community_credit">Mit Dank an die Menschen hinter Kotlin, Compose, AndroidX, Google Play services, Material Icons, Oboe, Airwindows, miniaudio, Opus, LAME, Skia und OpenJDK. Vollständige Credits und Lizenzhinweise stehen unten.</string>
     <string name="library_section_tones">Amp-Modelle und Boxen</string>
     <string name="tones_import">Importieren</string>
     <string name="tones_hint">Importiere heruntergeladene NAM-Profile (.nam) und Box-IRs (.wav), auch als ZIP.</string>

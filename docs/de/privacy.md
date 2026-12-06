@@ -8,7 +8,7 @@ permalink: /de/privacy/
 
 # Datenschutzerklärung
 
-Stand: 26. November 2026. Diese Erklärung gilt für die App **My Audio** (Android und Windows), ihre Downloads bei GitHub und im Microsoft Store und diese Website auf GitHub Pages.
+Stand: 6. Dezember 2026. Diese Erklärung gilt für die App **My Audio** (Android und Windows), ihre Downloads bei GitHub und im Microsoft Store und diese Website auf GitHub Pages.
 
 ## 1. Verantwortlicher
 
@@ -25,13 +25,23 @@ My Audio arbeitet vollständig auf deinem Gerät. Die App braucht kein Konto, en
 
 - **Aufnahmen, importierte Audiodateien, Projekte und Notizen** werden lokal gespeichert: unter Android im privaten Speicher der App, unter Windows im Ordner *Dokumente/My Audio*.
 - **Teilen und Sichern** geschieht nur, wenn du es auslöst. Die Datei geht dann an die App oder den Speicherort, den du auswählst. Für deren Verarbeitung gelten die Bedingungen des jeweiligen Anbieters.
-- **Android-Sicherung und -Übertragung:** Hast du in den Android-Einstellungen eine Gerätesicherung eingerichtet, kann Android deine Projekte und die Effekt-Bibliothek in diese Sicherung aufnehmen, und eine Übertragung auf ein neues Telefon nimmt sie mit. Einmessung und Geräteeinstellungen bleiben auf dem Telefon. Das steuerst du in den Systemeinstellungen. Es gelten die Bedingungen deines Sicherungsanbieters (in der Regel Google).
+- **Android-Sicherung und -Übertragung:** Hast du in den Android-Einstellungen eine Gerätesicherung eingerichtet, kann Android deine Projekte, Setlists und die Effekt-Bibliothek in diese Sicherung aufnehmen, und eine Übertragung auf ein neues Telefon nimmt sie mit. Einmessung und Geräteeinstellungen bleiben auf dem Telefon. Das steuerst du in den Systemeinstellungen. Es gelten die Bedingungen deines Sicherungsanbieters (in der Regel Google).
+
+**Setlist mit Telefonen in der Nähe teilen (Android)**
+
+Öffnest du eine Setlist zum Beitreten, können Bandmitglieder ihre Notizen auf ihren Telefonen mitlesen. Die Telefone verbinden sich dafür direkt miteinander über Bluetooth und WLAN, ohne Internet und ohne einen Server des Anbieters.
+
+- **Was übertragen wird:** der Name der Setlist, die Songtitel, die Notizen des aktuellen Songs mit ihrer Schriftgröße, die Scrollposition und der Name, den jemand beim Beitreten eingibt. Vor dem Verbinden sehen Telefone in der Nähe den Namen der Setlist.
+- **Auf den Telefonen der Teilnehmenden wird nichts gespeichert.** Die Notizen werden nur während der Verbindung angezeigt und sind weg, sobald jemand die Setlist verlässt oder der Host sie schließt.
+- **Google Play-Dienste** stellen die Verbindung (Nearby Connections) auf dem Telefon her. Die Daten gehen direkt von Telefon zu Telefon; My Audio sendet sie nicht an Google. Die Google Play-Dienste sind Teil deines Android-Systems und werden von Google nach der eigenen [Datenschutzerklärung](https://policies.google.com/privacy?hl=de) betrieben.
+- Rechtsgrundlage ist dein Wunsch, die Setlist zu teilen oder ihr beizutreten (Art. 6 Abs. 1 lit. b und f DSGVO).
 
 **Berechtigungen unter Android**
 
 - **Mikrofon:** für Aufnahmen, Einmessung, Stimmgerät und Live-Mithören. Das Mikrofon ist nur in diesen Momenten geöffnet.
 - **Benachrichtigungen und Vordergrunddienst:** damit Wiedergabe und Aufnahme mit einer sichtbaren Benachrichtigung auch im Hintergrund und bei ausgeschaltetem Bildschirm weiterlaufen.
 - **Audioeinstellungen ändern:** um das gewählte Wiedergabegerät und Mikrofon zu verwenden, etwa ein USB-Interface oder ein Bluetooth-Headset.
+- **Geräte in der Nähe** (bis Android 12 auch Standort): nur zum Teilen einer Setlist oder zum Beitreten. Android fragt beim ersten Mal. My Audio ermittelt deinen Standort nicht.
 
 Links in **Über My Audio** (Website, Datenschutz, E-Mail) öffnen deinen Browser oder dein E-Mail-Programm. Dabei gelten die Abschnitte 3 und 5.
 
@@ -69,6 +79,6 @@ Du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO
 
 Eine automatisierte Entscheidungsfindung oder ein Profiling (Art. 22 DSGVO) findet nicht statt.
 
-## 7. Änderungen
+## 8. Änderungen
 
 Ändern sich die App, die Bereitstellung oder rechtliche Vorgaben, passen wir diese Erklärung an. Die aktuelle Fassung steht immer auf dieser Seite.

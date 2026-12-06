@@ -12,11 +12,14 @@ import java.util.zip.ZipInputStream
  * <root>/projects/<project-id>/tracks/<track-id>.wav
  * ```
  *
- * Deleting a project removes its directory including all recordings.
+ * Deleting a project removes its directory including all recordings, and its entries in [setlists].
  */
 class ProjectRepository(root: File) {
     private val projectsDir = File(root, "projects")
     private val tones = ToneLibrary.forRoot(root)
+
+    /** The setlists next to the projects. */
+    val setlists = SetlistRepository(root)
 
     @Synchronized
     fun list(): List<Project> =
@@ -46,6 +49,7 @@ class ProjectRepository(root: File) {
     @Synchronized
     fun delete(id: Long) {
         projectDir(id).deleteRecursively()
+        setlists.removeProject(id)
     }
 
     /** Reserves a file for the next take; it becomes a track only via [addTrack]. */

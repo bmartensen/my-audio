@@ -113,6 +113,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.oboe)
+    // Shared setlist notes between nearby phones (Nearby Connections, no internet).
+    implementation(libs.play.services.nearby)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     // Android stubs org.json in JVM tests; the real implementation backs ProjectRepositoryTest.

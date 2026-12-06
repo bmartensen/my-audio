@@ -3,7 +3,7 @@ scales them for the web.
 
 Dialogs are found automatically: on the dimmed screen, their surface is the longest run of brighter rows near the
 left edge. Full-screen views use fixed boxes. Status and navigation bars and the landscape camera cutout are always
-cut off. The portrait home screen keeps the header, the project list with the New project action and the record
+cut off. The portrait home screen keeps the header, the list of projects and setlists with the New action and the record
 button; the empty band between them is cut out, so the record button sits closer to the list.
 
 Usage: python tools/crop_guide_images.py <raw screenshot dir> <output dir>
@@ -25,23 +25,25 @@ BOXES = {
     'envelope': (TOP, 2120),
     'notes': (170, 1260),
     'share': (TOP, 1000),
-    'settings': (TOP, 1560),
+    'settings': (TOP, 1860),
     'calibration': (TOP, 1520),
     'library': (TOP, 1485),
     'library-preview': (815, 1285),
 }
 # Landscape views: (left, top, right, bottom) between the camera cutout, status bar and navigation bar.
 LANDSCAPE = (140, 80, 2290, 1080)
-# Portrait home: (top, bottom) bands that are stacked: header and list with New project (four projects; each
-# further project adds 189 px), then the record button.
+# Portrait home: (top, bottom) bands that are stacked: header and list with New (four entries; each further
+# entry adds 189 px), then the record button.
 HOME_BANDS = [(TOP, 1282), (1950, 2275)]
+# Stacked views by name: the home screen, and the setlist with its songs (three entries) and the Play transport.
+STACKED = {'home': HOME_BANDS, 'setlist': [(TOP, 1000), (1820, 2260)]}
 # Dialogs over a dimmed screen: wide effect dialogs (screen width minus margins) and standard dialogs.
 WIDE = (42, 1038, 82)      # dialog left, dialog right, column inside its padding
 NARROW = (120, 958, 160)
 DIALOGS = {'track-settings': WIDE, 'effect-reverb': WIDE, 'master': WIDE, 'effect-airwindows': WIDE,
            'metronome': NARROW, 'project-settings': NARROW, 'tuner': NARROW}
 # Fixed (left, top, right, bottom): short warnings, also on top of another dialog where detection does not fit.
-FIXED = {'live-warning': (158, 988, 921, 1482)}
+FIXED = {'live-warning': (158, 988, 921, 1482), 'setlist-share': (172, 983, 908, 1488)}
 
 
 def luminance(pixel):
@@ -100,8 +102,8 @@ def main(source, target):
     for path in sorted(source.glob('*.png')):
         name = path.stem
         image = Image.open(path).convert('RGB')
-        if name == 'home':
-            bands = [image.crop((0, top, image.width, bottom)) for top, bottom in HOME_BANDS]
+        if name in STACKED:
+            bands = [image.crop((0, top, image.width, bottom)) for top, bottom in STACKED[name]]
             result = Image.new('RGB', (image.width, sum(band.height for band in bands)))
             y = 0
             for band in bands:

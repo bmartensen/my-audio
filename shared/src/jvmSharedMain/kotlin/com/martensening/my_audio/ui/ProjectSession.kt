@@ -148,6 +148,13 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     private var starting = false
     private var stopping = false
 
+    /**
+     * Set while the project plays as a song of a setlist: the setlist to return to from the notification, and what
+     * happens after each stop (the next song gets ready at the end). Cleared when the setlist is left.
+     */
+    var setlistId: Long? = null
+    var onStopped: ((StopReason) -> Unit)? = null
+
     /** A transport is starting or still finishing (saving the take, rendering the mix); new actions are refused. */
     val transportBusy: Boolean get() = starting || stopping
     private var finishingPreview = false
@@ -950,6 +957,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             platform.stopRouting()
             platform.endTransport()
         }
+        onStopped?.invoke(reason)
     }
 
     /** Turns a finished recording into a track, or discards it when it is too short to be useful. */

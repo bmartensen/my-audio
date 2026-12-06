@@ -8,6 +8,7 @@ import com.martensening.my_audio.audio.NativeAudio
 import com.martensening.my_audio.data.Project
 import com.martensening.my_audio.data.ProjectArchive
 import com.martensening.my_audio.data.ProjectRepository
+import com.martensening.my_audio.data.Setlist
 import com.martensening.my_audio.platform.Log
 import com.martensening.my_audio.resources.Res
 import com.martensening.my_audio.resources.track_default_name
@@ -28,6 +29,9 @@ class DesktopHome(
     /** Null until the first load finished. */
     var projects by mutableStateOf<List<Project>?>(null)
         private set
+    /** Null until the first load finished. */
+    var setlists by mutableStateOf<List<Setlist>?>(null)
+        private set
     var importing by mutableStateOf(false)
         private set
 
@@ -35,7 +39,19 @@ class DesktopHome(
 
     fun rename(project: Project, name: String) = io { repository.rename(project.id, name) }
 
+    /** Also removes the project's entries from the setlists. */
     fun delete(project: Project) = io { repository.delete(project.id) }
+
+    fun createSetlist(name: String, onCreated: (Setlist) -> Unit) {
+        scope.launch {
+            val setlist = withContext(Dispatchers.IO) { repository.setlists.create(name, System.currentTimeMillis()) }
+            onCreated(setlist)
+        }
+    }
+
+    fun renameSetlist(setlist: Setlist, name: String) = io { repository.setlists.rename(setlist.id, name) }
+
+    fun deleteSetlist(setlist: Setlist) = io { repository.setlists.delete(setlist.id) }
 
     fun create(name: String, onCreated: (Project) -> Unit) {
         scope.launch {
@@ -141,10 +157,12 @@ class DesktopHome(
 
     private fun io(change: () -> Unit) {
         scope.launch {
-            projects = withContext(Dispatchers.IO) {
+            val (loadedProjects, loadedSetlists) = withContext(Dispatchers.IO) {
                 change()
-                repository.list()
+                repository.list() to repository.setlists.list()
             }
+            projects = loadedProjects
+            setlists = loadedSetlists
         }
     }
 

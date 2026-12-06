@@ -15,16 +15,20 @@ sealed interface Route {
     data object Settings : Route
     data object Calibration : Route
     data object Library : Route
+    data object Join : Route
 
     /** [autoRecord] starts the first take right away (record button on the home screen). */
     data class Project(val id: Long, val autoRecord: Boolean = false) : Route
+    data class Setlist(val id: Long) : Route
 
     fun encode(): String = when (this) {
         Home -> "home"
         Settings -> "settings"
         Calibration -> "calibration"
         Library -> "library"
+        Join -> "join"
         is Project -> "project/$id/$autoRecord"
+        is Setlist -> "setlist/$id"
     }
 
     companion object {
@@ -33,9 +37,11 @@ sealed interface Route {
             value == "settings" -> Settings
             value == "calibration" -> Calibration
             value == "library" -> Library
+            value == "join" -> Join
             value.startsWith("project/") -> value.split('/').let { parts ->
                 parts.getOrNull(1)?.toLongOrNull()?.let { Project(it, parts.getOrNull(2) == "true") }
             }
+            value.startsWith("setlist/") -> value.substringAfter('/').toLongOrNull()?.let(::Setlist)
             else -> null
         }
     }
@@ -65,7 +71,9 @@ fun MyAudioApp(requestedRoute: Route? = null, onRouteHandled: () -> Unit = {}) {
         Route.Home -> HomeScreen(
             onOpenSettings = { navigate(Route.Settings) },
             onOpenLibrary = { navigate(Route.Library) },
-            onOpenProject = { id, autoRecord -> navigate(Route.Project(id, autoRecord)) }
+            onOpenProject = { id, autoRecord -> navigate(Route.Project(id, autoRecord)) },
+            onOpenSetlist = { navigate(Route.Setlist(it)) },
+            onJoinSetlist = { navigate(Route.Join) }
         )
         Route.Settings -> SettingsScreen(
             onBack = navigateUp,
@@ -81,5 +89,7 @@ fun MyAudioApp(requestedRoute: Route? = null, onRouteHandled: () -> Unit = {}) {
             onBack = navigateUp,
             onOpenCalibration = { navigate(Route.Calibration) }
         )
+        is Route.Setlist -> SetlistScreen(setlistId = route.id, onBack = navigateUp)
+        Route.Join -> JoinScreen(onLeave = navigateUp)
     }
 }

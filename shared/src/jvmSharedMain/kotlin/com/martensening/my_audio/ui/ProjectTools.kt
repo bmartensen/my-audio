@@ -20,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -87,9 +89,15 @@ fun ProjectNotes(
     notes: String,
     textSize: Int,
     onTextSize: (Int) -> Unit,
-    onEdit: () -> Unit,
-    onClose: () -> Unit,
+    /** Null hides the edit action, e.g. in a setlist, which shows the notes of its songs as they are. */
+    onEdit: (() -> Unit)?,
+    /** Null hides the close action. */
+    onClose: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Heading of the panel; the notes title by default, the song in a setlist. */
+    title: String? = null,
+    /** The vertical scroll position, hoisted so a setlist can share it with participants. */
+    verticalScroll: ScrollState = rememberScrollState(),
     /** Seconds per text line while [scrolling]; null = no auto-scroll. */
     scrollSecondsPerLine: Float? = null,
     scrolling: Boolean = false,
@@ -104,7 +112,6 @@ fun ProjectNotes(
     val styled = remember(notes) { highlightChords(notes, chords) }
     val chipColor = chordChipColor()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val verticalScroll = rememberScrollState()
     val lineHeightPx = with(LocalDensity.current) { (textSize * LINE_HEIGHT_FACTOR).sp.toPx() }
     // The speed is set for this text, so every run starts at the top: a defined starting point.
     // The text then rests for the first lines (they are still on screen) and glides afterwards.
@@ -146,15 +153,20 @@ fun ProjectNotes(
     Box(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
         PanelCard(Modifier.fillMaxHeight()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.project_notes), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(title ?: stringResource(Res.string.project_notes), style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 IconButton(onClick = { onTextSize(textSize - Project.NOTES_TEXT_SIZE_STEP) }, enabled = textSize > Project.MIN_NOTES_TEXT_SIZE) {
                     Icon(painterResource(Res.drawable.ic_zoom_out), stringResource(Res.string.notes_smaller))
                 }
                 IconButton(onClick = { onTextSize(textSize + Project.NOTES_TEXT_SIZE_STEP) }, enabled = textSize < Project.MAX_NOTES_TEXT_SIZE) {
                     Icon(painterResource(Res.drawable.ic_zoom_in), stringResource(Res.string.notes_larger))
                 }
-                IconButton(onClick = onEdit) { Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.notes_edit)) }
-                IconButton(onClick = onClose) { Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.notes_hide)) }
+                if (onEdit != null) {
+                    IconButton(onClick = onEdit) { Icon(painterResource(Res.drawable.ic_edit), stringResource(Res.string.notes_edit)) }
+                }
+                if (onClose != null) {
+                    IconButton(onClick = onClose) { Icon(painterResource(Res.drawable.ic_close), stringResource(Res.string.notes_hide)) }
+                }
             }
             // Lines never wrap, so chords stay above their syllables; long lines scroll sideways.
             SelectionContainer(
@@ -264,6 +276,10 @@ private val ChordSheetKeyboard = KeyboardOptions(
 
 /** Line height of notes view and editor relative to the font size; one auto-scroll "line". */
 private const val LINE_HEIGHT_FACTOR = 1.5f
+
+/** Height of one notes line in pixels at [textSize]; positions shared between devices count in these lines. */
+@Composable
+fun notesLineHeightPx(textSize: Int): Float = with(LocalDensity.current) { (textSize * LINE_HEIGHT_FACTOR).sp.toPx() }
 
 /** Chords in bold; text and offsets stay unchanged, so editing is unaffected. */
 private fun highlightChords(text: String, chords: List<IntRange>) = buildAnnotatedString {

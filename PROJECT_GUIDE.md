@@ -3,7 +3,7 @@
 What is specific to My Audio. The shared policy is `AGENTS_GUIDE.md`, which comes from the [harness](.agents/harness.md) at the version recorded there; this guide adds to it and states deliberate deviations with their reason. Keep it short: knowledge belongs in `.wiki/`, open work in GitHub Issues.
 
 ## Product Direction
-- **My Audio** is a studio from the smartphone for spontaneous musical ideas, multitrack sketches and demos with effects, on Android and Windows. A direct recording workflow comes first; competing with professional DAWs is not the goal.
+- **My Audio** is a studio from the smartphone for spontaneous musical ideas, multitrack sketches and demos with effects, on Android and Windows. A direct recording workflow comes first; from 0.12 setlists take the projects on stage, with notes shared to band members' phones nearby. Competing with professional DAWs is not the goal.
 - Android is the primary target; Windows complements the smartphone-first scope. Linux is a later target; macOS is undecided.
 - Kotlin/Compose Multiplatform shares UI and data; C++ shares audio processing, with Oboe on Android and miniaudio on Windows.
 - The interface languages are German and English; interface text is drafted in both ([interface text](.wiki/interface-text.md)).
