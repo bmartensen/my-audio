@@ -74,6 +74,9 @@ object NativeAudio {
     external fun currentDeviceIds(): IntArray
     external fun transportXruns(): Int
 
+    /** One line on the running or just ended transport (stream path, xruns, backlog, errors) for the [TransportLog]. */
+    external fun transportReport(): String
+
     /** Stops playback or recording; returns the recorded frame count, or -1 if nothing was recorded. */
     external fun stop(): Long
 

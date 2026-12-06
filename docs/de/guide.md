@@ -109,7 +109,7 @@ Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann begi
 
 Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlauf wirken nur beim Abspielen und Teilen – du kannst sie jederzeit ändern.
 
-Auf Android bleibt der Bildschirm beim Aufnehmen und Abspielen an. Schaltest du ihn aus, läuft beides mit Benachrichtigung im Hintergrund weiter. Hält My Audio unerwartet an, nennt eine Zeile den Grund, etwa „Gestoppt: Audiogeräte geändert.“
+Auf Android bleibt der Bildschirm beim Aufnehmen und Abspielen an. Schaltest du ihn aus, läuft beides mit Benachrichtigung im Hintergrund weiter. Hält My Audio unerwartet an, nennt eine Zeile den Grund, etwa „Gestoppt: Audiogeräte geändert.“ Sie bleibt stehen, bis du darauf tippst.
 
 ## Spur-Einstellungen
 

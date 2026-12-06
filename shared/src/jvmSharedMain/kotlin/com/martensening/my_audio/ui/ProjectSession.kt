@@ -15,6 +15,7 @@ import org.jetbrains.compose.resources.getString
 import com.martensening.my_audio.audio.AudioEngine
 import com.martensening.my_audio.audio.TransportRoute
 import com.martensening.my_audio.audio.NativeAudio
+import com.martensening.my_audio.audio.TransportLog
 import kotlinx.coroutines.CancellationException
 import com.martensening.my_audio.audio.Waveform
 import com.martensening.my_audio.data.Metronome
@@ -45,6 +46,25 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class TransportMode { Loading, Idle, Playing, Recording }
+
+/**
+ * Why Play or Record stopped, as written to the [TransportLog]. A stop nobody asked for shows its [message] until it
+ * is tapped or replaced, so it is noticed even when nobody looked at the screen at that moment.
+ */
+enum class StopReason(val log: String, val message: StringResource?) {
+    Requested("requested", null),
+    End("end of project", null),
+    Dropouts("dropouts", Res.string.audio_recording_dropouts),
+    StreamLost("stream lost", Res.string.audio_stream_lost),
+    DevicesChanged("devices changed", Res.string.audio_route_changed),
+    AudioFocus("audio focus lost", Res.string.audio_focus_lost),
+    System("ended by the system", Res.string.audio_stopped_by_system);
+
+    companion object {
+        /** Messages of unrequested stops, which stay on screen until tapped. */
+        fun isStopMessage(message: StringResource?) = message != null && entries.any { it.message == message }
+    }
+}
 
 /** A finished export to hand out (Android share sheet, desktop save dialog). */
 data class ShareRequest(val file: File, val mimeType: String)
@@ -114,6 +134,10 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     val state: StateFlow<ProjectUiState> = _state.asStateFlow()
 
     private var monitor: Job? = null
+    /** Live waveform of the running take, bounded however long the take runs. */
+    private val livePeaks = PeakStrip()
+    /** When the running Play or Record started, for the transport log. */
+    private var transportStartedMillis = 0L
     private var tunerJob: Job? = null
     private var recordingFile: File? = null
     private var recordingMetronome: Metronome? = null
@@ -311,6 +335,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                     // The notes follow project time: they start at the line belonging to the start.
                     _state.update { it.copy(mode = TransportMode.Playing, positionFrames = start, errorMessage = null,
                         runId = it.runId + 1, motionStartMillis = uptimeMillis() - framesToMillis(start)) }
+                    logStart("Play from $start", null)
                     startMonitor()
                 } else {
                     _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
@@ -381,6 +406,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 recordingMetronome = project.metronome.takeIf { it.enabled }
                 recordingCountIn = countIn
                 recordingStart = takeStart
+                livePeaks.clear()
+                logStart("Record from $takeStart, count-in $countIn, latency ${latency ?: "none"}, " +
+                    "monitoring ${if (take.muted) "off" else "on"}", route)
                 _state.update {
                     it.copy(
                         mode = TransportMode.Recording,
@@ -592,25 +620,50 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     /** Stops playback or saves a running take from the UI, notification or audio-focus callback. */
-    fun stopTransportAsync() {
+    fun stopTransportAsync(reason: StopReason = StopReason.Requested) {
         stopRequested = true
         if (_state.value.mode == TransportMode.Playing || _state.value.mode == TransportMode.Recording) {
-            viewModelScope.launch { stopTransport() }
+            viewModelScope.launch { stopTransport(reason) }
         }
     }
 
     /** Another app took over audio for good (its playback, a call): stops and says why. */
     fun stopForAudioFocus() {
         if (_state.value.mode == TransportMode.Idle) return
-        _state.update { it.copy(errorMessage = Res.string.audio_focus_lost) }
-        stopTransportAsync()
+        stopTransportAsync(StopReason.AudioFocus)
     }
 
-    /** Emergency service teardown still finalises the WAV and registers the take. */
-    fun stopNow() {
+    /** A shown message was tapped away or timed out; the same message can then show again. */
+    fun dismissError(message: StringResource) {
+        _state.update { if (it.errorMessage == message) it.copy(errorMessage = null) else it }
+    }
+
+    private fun logStart(event: String, route: TransportRoute?) {
+        transportStartedMillis = elapsedRealtimeMillis()
+        val routeText = route?.let { ", route $it" } ?: ""
+        TransportLog.write("$event$routeText: ${NativeAudio.transportReport()}")
+    }
+
+    private fun logStop(mode: TransportMode, reason: StopReason, report: String) {
+        val seconds = (elapsedRealtimeMillis() - transportStartedMillis) / 1000.0
+        val what = if (mode == TransportMode.Recording) "Record" else "Play"
+        TransportLog.write("$what stop (${reason.log}) after ${"%.1f".format(java.util.Locale.ROOT, seconds)} s: $report")
+    }
+
+    /**
+     * Emergency teardown (the system ends the service, the window closes) still finalises the WAV and registers the
+     * take; [reason] says why in the log and, if unrequested, on screen.
+     */
+    fun stopNow(reason: StopReason = StopReason.Requested) {
         stopRequested = true
         monitor?.cancel()
+        val mode = _state.value.mode
+        val report = NativeAudio.transportReport()
         val frames = AudioEngine.stopNow()
+        if (mode == TransportMode.Playing || mode == TransportMode.Recording) {
+            logStop(mode, reason, report)
+            reason.message?.let { message -> _state.update { it.copy(errorMessage = message) } }
+        }
         NativeAudio.setMonitorChain(FloatArray(0), 1f, 0f, false)
         platform.stopRouting()
         val before = _state.value.project
@@ -772,8 +825,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 val ports = NativeAudio.currentDeviceIds()
                 val recording = _state.value.mode == TransportMode.Recording
                 if (recording && NativeAudio.transportXruns() > 0) {
-                    _state.update { it.copy(errorMessage = Res.string.audio_recording_dropouts) }
-                    viewModelScope.launch { stopTransport() }
+                    viewModelScope.launch { stopTransport(StopReason.Dropouts) }
                     break
                 }
                 val current = platform.route()
@@ -783,28 +835,30 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                         (route.hasOutput && route.outputId != ports[0]) ||
                         (recording && (!route.hasInput || route.inputId != ports[1])))
                 if (devicesChanged) {
-                    _state.update { it.copy(errorMessage = Res.string.audio_route_changed, latencyFrames = null) }
-                    viewModelScope.launch { stopTransport() }
+                    _state.update { it.copy(latencyFrames = null) }
+                    viewModelScope.launch { stopTransport(StopReason.DevicesChanged) }
                     break
                 }
                 if (!AudioEngine.isActive) {
                     // Playback reached the end or a stream error ended the transport. Stop in a separate
                     // coroutine, because stopTransport() cancels this monitor.
                     val ended = !recording && AudioEngine.positionFrames >= (_state.value.project?.lengthFrames ?: 0L)
-                    if (!ended && !stopRequested) _state.update { it.copy(errorMessage = Res.string.audio_stream_lost) }
-                    viewModelScope.launch { stopTransport() }
+                    val reason = when {
+                        ended -> StopReason.End
+                        stopRequested -> StopReason.Requested
+                        else -> StopReason.StreamLost
+                    }
+                    viewModelScope.launch { stopTransport(reason) }
                     break
                 }
                 val level = if (recording) AudioEngine.takeInputPeak() else 0f
                 val position = AudioEngine.positionFrames
+                // The live waveform starts at the take's start, after the count-in.
+                val peaks = if (recording && position >= _state.value.takeStartFrames && livePeaks.add(level)) {
+                    livePeaks.values
+                } else null
                 _state.update {
-                    it.copy(
-                        positionFrames = position,
-                        inputLevel = level,
-                        // The live waveform starts at the take's start, after the count-in.
-                        recordingPeaks = if (recording && position >= it.takeStartFrames) it.recordingPeaks + level
-                            else it.recordingPeaks
-                    )
+                    it.copy(positionFrames = position, inputLevel = level, recordingPeaks = peaks ?: it.recordingPeaks)
                 }
             }
         }
@@ -855,14 +909,19 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         if (_state.value.mode == TransportMode.Playing) viewModelScope.launch { stopTransport() }
     }
 
-    private suspend fun stopTransport() {
+    private suspend fun stopTransport(reason: StopReason = StopReason.Requested) {
         val mode = _state.value.mode
         if (stopping || (mode != TransportMode.Playing && mode != TransportMode.Recording)) return
         stopping = true
         try {
             monitor?.cancel()
             monitor = null
+            // Shown at once, while the take is still being saved.
+            reason.message?.let { message -> _state.update { it.copy(errorMessage = message) } }
+            // Read while the streams are still open: their path and counters end with them.
+            val report = NativeAudio.transportReport()
             val frames = AudioEngine.stop()
+            logStop(mode, reason, report)
             if (mode == TransportMode.Recording) AudioEngine.setMonitor(null)
             val file = recordingFile
             recordingFile = null

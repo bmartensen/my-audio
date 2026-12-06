@@ -76,7 +76,7 @@ fun ProjectScreen(
         }
     }
 
-    val denied = { scope.launch { snackbarHostState.showSnackbar(permissionMissing) }; Unit }
+    val denied = { scope.launch { snackbarHostState.showInstead(permissionMissing) }; Unit }
     val requestRecording = rememberMicrophoneAccess(onGranted = session::toggleRecording, onDenied = denied)
     val requestTuner = rememberMicrophoneAccess(onGranted = session::openTuner, onDenied = denied)
     val importTrack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

@@ -2,6 +2,7 @@ package com.martensening.my_audio.desktop
 
 import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.audio.AudioSettings
+import com.martensening.my_audio.audio.TransportLog
 import com.martensening.my_audio.audio.InputChannel
 import com.martensening.my_audio.platform.PreviewOutput
 import com.martensening.my_audio.ui.LiveInputs
@@ -35,6 +36,7 @@ import com.martensening.my_audio.ui.LibraryContent
 import com.martensening.my_audio.ui.ProjectContent
 import com.martensening.my_audio.ui.ProjectSessions
 import com.martensening.my_audio.ui.ShareRequest
+import com.martensening.my_audio.ui.showInstead
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +70,9 @@ fun DesktopApp(window: Frame, version: String, aboutOpen: MutableState<Boolean>)
     val platform = remember {
         // The buffer choice reaches the engine before any stream opens; live audition uses the selected devices.
         AudioSettings.forRoot(DesktopStorage.root)
+        // Starts and stops of Play and Record, kept to trace an unexpected stop.
+        TransportLog.open(File(DesktopStorage.root, "logs"),
+            "My Audio $version, ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
         DesktopProjectPlatform(repository, devices, calibrationStore, DesktopStorage.root).also { platform ->
             // Desktop outputs do not tell loudspeaker from headphones; the Live hint asks for headphones.
             LiveInputs.current = PlatformLiveInput(platform, hasPermission = { true }, warningOf = { null })
@@ -162,7 +167,7 @@ private fun DesktopHomeScreen(
 
     fun import(file: File) = home.importZip(file) { project ->
         if (project != null) onOpenProject(project.id, false)
-        else scope.launch { snackbarHostState.showSnackbar(getString(Res.string.import_failed)) }
+        else scope.launch { snackbarHostState.showInstead(getString(Res.string.import_failed)) }
     }
 
     // Files dragged from Explorer onto the window are imported like with the import button, all of them: each ZIP
@@ -176,7 +181,7 @@ private fun DesktopHomeScreen(
                     .filter { it.isFile }
                 if (files.isEmpty()) return false
                 home.importFiles(files) { created, failed ->
-                    if (failed > 0) scope.launch { snackbarHostState.showSnackbar(getString(Res.string.import_failed)) }
+                    if (failed > 0) scope.launch { snackbarHostState.showInstead(getString(Res.string.import_failed)) }
                     else created.singleOrNull()?.let { onOpenProject(it.id, false) }
                 }
                 return true
@@ -238,7 +243,7 @@ private fun DesktopProjectScreen(
     LaunchedEffect(session) {
         session.shareRequests.collect { request ->
             val saved = saveAs(window, request) ?: return@collect
-            snackbarHostState.showSnackbar(getString(Res.string.desktop_saved, saved.absolutePath))
+            snackbarHostState.showInstead(getString(Res.string.desktop_saved, saved.absolutePath))
         }
     }
     Box(Modifier.fillMaxSize()) {

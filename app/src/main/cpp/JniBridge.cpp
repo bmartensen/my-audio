@@ -188,6 +188,11 @@ Java_com_martensening_my_1audio_audio_NativeAudio_transportXruns(JNIEnv * /* env
     return engine().transportXruns();
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_transportReport(JNIEnv *env, jobject /* this */) {
+    return env->NewStringUTF(engine().transportReport().c_str());
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_martensening_my_1audio_audio_NativeAudio_stop(JNIEnv * /* env */, jobject /* this */) {
     return engine().stopTransport();

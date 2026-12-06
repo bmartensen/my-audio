@@ -2,6 +2,13 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/README.md).
 
+## 0.11.7
+
+- A stop you did not ask for keeps its message on screen until you tap it, so you notice it even while playing. A stop by the system now names that as its reason.
+- Android: takes no longer stop when the audio input falls behind for a moment; the recording catches up without losing its timing.
+- The waveform of a long take draws as lightly as that of a short one.
+- My Audio keeps a small log of every start and stop on the device, to find out afterwards why a take stopped.
+
 ## 0.11.6
 
 - **Record** without a prepared track starts with the default settings instead of the effects of the previous take.

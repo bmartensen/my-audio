@@ -54,6 +54,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -154,9 +157,14 @@ fun ProjectContent(
     }
     PlatformBackHandler(onBack = leaveProject)
 
-    val errorText = state.errorMessage?.let { stringResource(it) }
+    val errorMessage = state.errorMessage
+    val errorText = errorMessage?.let { stringResource(it) }
     LaunchedEffect(errorText) {
-        if (errorText != null) snackbarHostState.showSnackbar(errorText)
+        if (errorMessage == null || errorText == null) return@LaunchedEffect
+        // A stop nobody asked for may happen while nobody looks: its message stays until tapped or replaced.
+        val duration = if (StopReason.isStopMessage(errorMessage)) SnackbarDuration.Indefinite else SnackbarDuration.Short
+        snackbarHostState.showSnackbar(errorText, duration = duration)
+        viewModel.dismissError(errorMessage)
     }
 
     val requestRecording = onRequestRecording
@@ -207,7 +215,11 @@ fun ProjectContent(
                 ProjectSettingsButton(enabled = project != null, importing = state.importing, onClick = { editingSettings = true })
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(data, modifier = Modifier.clickable { data.dismiss() })
+            }
+        },
         bottomBar = { if (!landscape) transport(false, 0.dp) }
     ) { innerPadding ->
         Row(
@@ -1164,3 +1176,9 @@ private fun Modifier.onSecondaryClick(enabled: Boolean, action: () -> Unit): Mod
             }
         }
     }
+
+/** Shows [message] in place of one still on screen, such as a stop message that waits to be tapped. */
+suspend fun SnackbarHostState.showInstead(message: String) {
+    currentSnackbarData?.dismiss()
+    showSnackbar(message)
+}

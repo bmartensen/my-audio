@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 
 #include "DesktopDevices.h"
@@ -134,6 +135,7 @@ bool DesktopEngine::startPlayback(int64_t startFrame, int /* outputDeviceId */, 
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
     mRecording = false;
+    mDeviceLost = false;
     if (!openDevice(false)) return false;
     mActive = true;
     if (ma_device_start(static_cast<ma_device *>(mDevice)) != MA_SUCCESS) {
@@ -154,6 +156,7 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
     mSeekRequest = -1;
     mInputPeak = 0.0f;
     mDroppedFrames = 0;
+    mDeviceLost = false;
     if (!mWav.open(path, kSampleRate)) return false;
     mFifo = std::make_unique<SpscFifo>(static_cast<size_t>(kFifoSeconds * kSampleRate));
     mReferenceFifo.reset();
@@ -212,6 +215,25 @@ int DesktopEngine::transportXruns() {
     return mDroppedFrames.load() > 0 ? 1 : 0;
 }
 
+std::string DesktopEngine::transportReport() {
+    std::lock_guard<std::mutex> guard(mLock);
+    std::string report;
+    char text[160];
+    if (mDevice != nullptr) {
+        const auto *device = static_cast<const ma_device *>(mDevice);
+        std::snprintf(text, sizeof(text), "%s period %u frames x %u; ", ma_get_backend_name(device->pContext->backend),
+                      device->playback.internalPeriodSizeInFrames, device->playback.internalPeriods);
+        report += text;
+    }
+    if (mRecording) {
+        std::snprintf(text, sizeof(text), "dropped %lld frames; ", static_cast<long long>(mDroppedFrames.load()));
+        report += text;
+    }
+    if (mDeviceLost.load()) report += "device stopped or rerouted; ";
+    if (report.size() >= 2) report.resize(report.size() - 2);
+    return report;
+}
+
 int64_t DesktopEngine::stopTransport() {
     std::lock_guard<std::mutex> guard(mLock);
     mActive = false;
@@ -231,6 +253,7 @@ int64_t DesktopEngine::stopTransport() {
 }
 
 void DesktopEngine::onDeviceLost() {
+    mDeviceLost.store(true, std::memory_order_relaxed);
     mActive.store(false, std::memory_order_relaxed);
 }
 
