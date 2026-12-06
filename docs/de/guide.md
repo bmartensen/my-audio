@@ -54,7 +54,7 @@ Kopfhörer sind beim Überspielen und Mithören immer die beste Wahl.
 
 - **Projektkarte:** Tippen öffnet das Projekt. Darunter stehen die Zahl der Spuren und die Länge. Der Stift benennt das Projekt um, der Papierkorb löscht es mit allen Aufnahmen.
 - **Aufnahmeknopf (rot):** legt ein Projekt mit Datum und Uhrzeit als Namen an und startet die erste Aufnahme.
-- **Neu** unter der Liste legt ein leeres **Projekt** oder eine [**Setlist**](#setlists) an oder lässt dich unter Android einer **Setlist beitreten**, die ein Bandmitglied in der Nähe teilt.
+- **Neu** unter der Liste legt ein leeres **Projekt** oder eine [**Setlist**](#setlists) an. Unter Android trittst du hier auch einer Setlist bei.
 - **Effekt-Bibliothek** (Wellensymbol): alle Effekte zum Ausprobieren und Auswählen, siehe [Effekt-Bibliothek](#effekt-bibliothek).
 - **Projekt importieren** (Pfeil nach unten): öffnet eine ZIP-Datei. Eine Sicherung aus **Teilen → Projekt sichern** wird als Projekt wiederhergestellt. Eine gezippte SoundCraft-Sitzung wird zu einem Projekt mit allen Spuren an ihren Positionen. Ein ZIP mit Audiodateien (MP3, Ogg, WAV) wird zu einem neuen Projekt mit einer Spur je Datei. Eine führende Nummer im Dateinamen („01 Drums.wav“) bestimmt die Reihenfolge.
 - **Einstellungen** (Zahnrad): Geräte, Audiopuffer, Einmessung und Infos.
@@ -245,22 +245,21 @@ Schlage eine leere Saite an. Das Stimmgerät erkennt die Saite automatisch (Stan
 
 <img class="shot" src="{{ '/images/setlist.png' | relative_url }}" alt="Setlist mit drei Songs, der aktuelle hervorgehoben, und der Abspielknopf">
 
-Eine Setlist spielt deine Projekte auf der Bühne der Reihe nach und zeigt ihre Notizen.
+Eine Setlist spielt Projekte der Reihe nach und zeigt ihre Notizen, etwa für die Bühne.
 
-- **Anlegen:** **Neu → Setlist** auf der Startseite. Der Stift benennt sie um, der Papierkorb löscht sie; ihre Projekte bleiben.
-- **Songs:** **Projekt hinzufügen** fügt ein vorhandenes Projekt hinzu, auch mehrfach. Der Griff ändert die Reihenfolge, das **X** entfernt einen Song.
-- **Spielen:** Ein Tippen macht einen Song zum aktuellen. **Abspielen** zeigt die Notizen und spielt den Song mit seiner eigenen Mischung. **Stopp** behält den Song; am Songende ist der nächste bereit. Ein Projekt ohne Spuren lässt nur seine Notizen laufen; **Stopp** geht weiter.
-- **Notizen** behalten Schriftgröße und Mitlaufen aus den [Projekteinstellungen](#projekteinstellungen).
+- **Neu → Setlist** auf der Startseite legt eine Setlist an.
+- **Projekt hinzufügen** fügt Songs hinzu, der **Griff** ändert die Reihenfolge, das **X** entfernt einen Song.
+- **Abspielen** spielt den gewählten Song mit seinen Notizen. Danach ist der nächste Song bereit.
 
 ### Geteilte Notizen (Android)
 
 <img class="shot" src="{{ '/images/setlist-share.png' | relative_url }}" alt="Host-Dialog mit einer Person, Teilen beenden und Alle dabei">
 
-Bandmitglieder lesen die Notizen auf ihren eigenen Telefonen mit, direkt verbunden über Bluetooth und WLAN, ohne Internet.
+Bandmitglieder lesen die Notizen auf ihren eigenen Telefonen mit, ohne Internet.
 
-- **Host:** Das Gruppensymbol öffnet die Setlist zum Beitreten und zeigt, wer dabei ist. **Alle dabei** lässt niemanden Neues mehr hinein. Die Zahl am Symbol zählt die verbundenen Telefone und wird rot, wenn jemand die Verbindung verliert.
-- **Teilnehmende:** **Neu → Setlist beitreten**, dann die Setlist des Hosts antippen. Du siehst die Notizen an der Stelle des Hosts, sonst die Songliste. Die Lupen ändern nur deine Schriftgröße. **Verlassen** führt zur Startseite; solange der Host teilt, kannst du wieder beitreten. Deinen Namen legst du in den **Einstellungen** fest.
-- Solange jemand mitliest, fragen Beenden, Verlassen und das Entfernen eines Songs vorher nach. Nur der Host spielt Audio; auf den Telefonen der Teilnehmenden wird nichts gespeichert.
+- **Host:** Das Gruppensymbol öffnet die Setlist zum Beitreten. **Alle dabei** schließt den Beitritt. Die Zahl am Symbol zeigt, wie viele verbunden sind.
+- **Teilnehmende:** **Neu → Setlist beitreten** und die Setlist des Hosts antippen. Die Notizen folgen dem Host.
+- Nur der Host spielt Audio. Auf den Telefonen der Teilnehmenden wird nichts gespeichert.
 
 ## Teilen und Sichern
 
@@ -319,7 +318,7 @@ Unter **Amp-Modelle und Boxen** in der Bibliothek holst du dir solche Profile (*
   - **Kurz** verringert die Verzögerung beim Live-Mithören, kann aber zu Knacksern und Aussetzern führen.
   - **Lang** ist am robustesten, wenn es knackst – mit etwas mehr Verzögerung.
 - **Latenz einmessen:** zeigt die gemessene Latenz und öffnet die Einmessung.
-- **Dein Name** (Android, unter *Setlists*): der Name, den andere sehen, wenn du [einer Setlist beitrittst](#geteilte-notizen-android); bis du ihn änderst, der Gerätename.
+- **Dein Name** (Android): wie du beim [Beitreten einer Setlist](#geteilte-notizen-android) angezeigt wirst.
 
 ## Latenz einmessen
 
