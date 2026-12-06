@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 
 #include <android/log.h>
 
@@ -23,7 +24,12 @@ constexpr int64_t kProbeFrames = 4800;
 constexpr int kProbeAttempts = 3;
 // A healthy input keeps at most a few bursts waiting; more means the callback no longer keeps up with it.
 constexpr int kProbeMaxBacklogBursts = 4;
-// During a take: 40 ms of input waiting means the take would be shifted; it stops instead.
+// Oboe's duplex callback reads at most as many input frames as it plays, so a backlog never shrinks by itself. Beyond
+// this many bursts the callback reads the excess itself, down to the cushion that keeps the next reads complete.
+constexpr int kReadAheadAboveBursts = 4;
+constexpr int kReadAheadCushionBursts = 2;
+// During a take: 40 ms of input still waiting after reading ahead means the input runs away; the take stops before
+// the input buffer overflows and frames are lost.
 constexpr int kMaxBacklogFrames = 1920;
 
 }  // namespace
@@ -209,6 +215,7 @@ bool MultitrackEngine::openDuplexOnce(int outputDeviceId, int inputDeviceId, boo
     // Room for any callback block: the full-duplex callback never delivers more than these capacities.
     mMonitorInput.assign(static_cast<size_t>(std::max(mOutput->getBufferCapacityInFrames(),
                                                       mInput->getBufferCapacityInFrames())), 0.0f);
+    mReadAhead.assign(static_cast<size_t>(mInput->getBufferCapacityInFrames() * mInput->getChannelCount()), 0.0f);
     return true;
 }
 
@@ -218,6 +225,8 @@ bool MultitrackEngine::startMonitoring(int outputDeviceId, int inputDeviceId, bo
     if (mOutput) return false;
     mInputPeak = 0.0f;
     mInputChannel = inputChannel;
+    mStreamError = 0;
+    mInputReadFailed = false;
     mProbeFramesLeft = 0;  // live audition starts at once, without the start check of a take
     mWarmup.reset(bluetooth ? kSampleRate * StreamWarmup::kBluetoothSeconds : 0);
     if (!openDuplex(outputDeviceId, inputDeviceId, handsFreeInput, inputChannel)) return false;
@@ -242,6 +251,8 @@ bool MultitrackEngine::startPlayback(int64_t startFrame, int outputDeviceId, boo
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
     mRecording = false;
+    mStreamError = 0;
+    mInputReadFailed = false;
     mWarmup.reset(bluetooth ? kSampleRate * StreamWarmup::kBluetoothSeconds : 0);
     if (openOutput(&mPlaybackCallback, outputDeviceId) != oboe::Result::OK) {
         mOutput.reset();
@@ -273,6 +284,11 @@ bool MultitrackEngine::startRecording(const std::string &path, const std::string
     mInputChannel = inputChannel;
     mMonitorOnly = false;
     mBacklogExceeded = false;
+    mMaxBacklog = 0;
+    mReadAheadFrames = 0;
+    mStreamError = 0;
+    mStreamErrorOnInput = false;
+    mInputReadFailed = false;
     mWarmup.reset(bluetooth ? kSampleRate * StreamWarmup::kBluetoothSeconds : 0);
     if (!openDuplex(outputDeviceId, inputDeviceId, handsFreeInput, inputChannel, streamPath)) return false;
     if (!mWav.open(path, kSampleRate)) {
@@ -332,7 +348,8 @@ bool MultitrackEngine::startRecording(const std::string &path, const std::string
         if (!openDuplex(outputDeviceId, inputDeviceId, handsFreeInput, inputChannel, streamPath)) return fail();
         if (mReferenceFifo) mReferenceScratch.assign(static_cast<size_t>(mOutput->getBufferCapacityInFrames()), 0.0f);
     }
-    mStartXruns = streamXruns();
+    mStartOutputXruns = outputXruns();
+    mStartInputXruns = inputXruns();
     mLastStartError = kTransportStartOk;
     mInputFramesWrittenAtStart = mInput->getFramesWritten();
     mInputFramesReadAtStart = mInput->getFramesRead();
@@ -362,15 +379,56 @@ bool MultitrackEngine::waitForWarmup() {
     return mWarmup.ready() && mActive.load(std::memory_order_relaxed);
 }
 
-int MultitrackEngine::streamXruns() const {
-    const auto output = mOutput ? mOutput->getXRunCount() : oboe::ResultWithValue<int32_t>(0);
-    const auto input = mInput ? mInput->getXRunCount() : oboe::ResultWithValue<int32_t>(0);
-    return (output ? output.value() : 0) + (input ? input.value() : 0);
+int MultitrackEngine::outputXruns() const {
+    const auto xruns = mOutput ? mOutput->getXRunCount() : oboe::ResultWithValue<int32_t>(0);
+    return xruns ? xruns.value() : 0;
+}
+
+int MultitrackEngine::inputXruns() const {
+    const auto xruns = mInput ? mInput->getXRunCount() : oboe::ResultWithValue<int32_t>(0);
+    return xruns ? xruns.value() : 0;
 }
 
 int MultitrackEngine::transportXruns() {
     std::lock_guard<std::mutex> guard(mLock);
-    return std::max(0, streamXruns() - mStartXruns) + (mDroppedFrames.load() > 0 ? 1 : 0) + (mBacklogExceeded.load() ? 1 : 0);
+    return std::max(0, outputXruns() - mStartOutputXruns) + std::max(0, inputXruns() - mStartInputXruns) +
+           (mDroppedFrames.load() > 0 ? 1 : 0) + (mBacklogExceeded.load() ? 1 : 0);
+}
+
+std::string MultitrackEngine::transportReport() {
+    std::lock_guard<std::mutex> guard(mLock);
+    std::string report;
+    char text[256];
+    auto stream = [&](const char *name, const std::shared_ptr<oboe::AudioStream> &s) {
+        if (!s) return;
+        const auto latency = s->calculateLatencyMillis();
+        std::snprintf(text, sizeof(text), "%s device %d %s %s burst %d buffer %d/%d latency %.1f ms; ",
+                      name, s->getDeviceId(), oboe::OboeExtensions::isMMapUsed(s.get()) ? "MMAP" : "legacy",
+                      oboe::convertToText(s->getSharingMode()), s->getFramesPerBurst(), s->getBufferSizeInFrames(),
+                      s->getBufferCapacityInFrames(), latency ? latency.value() : -1.0);
+        report += text;
+    };
+    stream("output", mOutput);
+    stream("input", mInput);
+    if (mRecording) {
+        std::snprintf(text, sizeof(text),
+                      "xruns output %d input %d; backlog max %d frames; read ahead %lld frames; dropped %lld frames; "
+                      "short reads %lld of %lld callbacks; ",
+                      std::max(0, outputXruns() - mStartOutputXruns), std::max(0, inputXruns() - mStartInputXruns),
+                      mMaxBacklog.load(), static_cast<long long>(mReadAheadFrames.load()),
+                      static_cast<long long>(mDroppedFrames.load()), static_cast<long long>(mShortReads.load()),
+                      static_cast<long long>(mCallbackCount.load()));
+        report += text;
+        if (mBacklogExceeded.load()) report += "backlog exceeded; ";
+    }
+    if (mInputReadFailed.load()) report += "input read failed; ";
+    if (mStreamError.load() != 0) {
+        std::snprintf(text, sizeof(text), "%s stream error %s; ", mStreamErrorOnInput.load() ? "input" : "output",
+                      oboe::convertToText(static_cast<oboe::Result>(mStreamError.load())));
+        report += text;
+    }
+    if (report.size() >= 2) report.resize(report.size() - 2);
+    return report;
 }
 
 std::vector<int> MultitrackEngine::currentDeviceIds() {
@@ -480,10 +538,6 @@ oboe::DataCallbackResult MultitrackEngine::onBothStreamsReady(const void *inputD
         std::fill_n(static_cast<float *>(outputData), numOutputFrames * getOutputStream()->getChannelCount(), 0.0f);
         return oboe::DataCallbackResult::Continue;
     }
-    if (!mMonitorOnly) {
-        const auto backlog = getInputStream()->getAvailableFrames();
-        if (backlog && backlog.value() > kMaxBacklogFrames) mBacklogExceeded.store(true, std::memory_order_relaxed);
-    }
     mCallbackCount.fetch_add(1, std::memory_order_relaxed);
     mOutputFramesSeen.fetch_add(numOutputFrames, std::memory_order_relaxed);
     mInputFramesSeen.fetch_add(numInputFrames, std::memory_order_relaxed);
@@ -506,18 +560,66 @@ oboe::DataCallbackResult MultitrackEngine::onBothStreamsReady(const void *inputD
     const auto *input = static_cast<const float *>(inputData);
     const int inputChannels = getInputStream()->getChannelCount();
     const int monitored = std::min({numInputFrames, numOutputFrames, static_cast<int>(mMonitorInput.size())});
+    for (int frame = 0; frame < monitored; ++frame) {
+        mMonitorInput[frame] = monoInputSample(input + frame * inputChannels, inputChannels, mInputChannel);
+    }
     float peak = mInputPeak.load(std::memory_order_relaxed);
-    for (int frame = 0; frame < numInputFrames; ++frame) {
-        const float sample = monoInputSample(input + frame * inputChannels, inputChannels, mInputChannel);
-        peak = std::max(peak, std::fabs(sample));
+    if (mMonitorOnly) {
+        for (int frame = 0; frame < monitored; ++frame) peak = std::max(peak, std::fabs(mMonitorInput[frame]));
+    } else {
         // The take is always the dry microphone: written here, before and independent of any monitoring effect.
-        if (!mMonitorOnly && mFifo->write(&sample, 1) != 1) mDroppedFrames.fetch_add(1, std::memory_order_relaxed);
-        if (frame < monitored) mMonitorInput[frame] = sample;
+        peak = recordInput(input, numInputFrames, inputChannels, peak);
+        peak = catchUpInput(inputChannels, peak);
     }
     mInputPeak.store(peak, std::memory_order_relaxed);
     // Only the output hears the effects; the monitor reads its own copy of the input.
     mMonitor.process(mMonitorInput.data(), output, outputChannels, monitored);
     return oboe::DataCallbackResult::Continue;
+}
+
+float MultitrackEngine::recordInput(const float *input, int frames, int channels, float peak) {
+    for (int frame = 0; frame < frames; ++frame) {
+        const float sample = monoInputSample(input + frame * channels, channels, mInputChannel);
+        peak = std::max(peak, std::fabs(sample));
+        if (mFifo->write(&sample, 1) != 1) mDroppedFrames.fetch_add(1, std::memory_order_relaxed);
+    }
+    return peak;
+}
+
+// Input frames arrive in order and none is skipped, so reading them later than played keeps the take's timing; only
+// a lost frame (an input overflow) would shift it. The monitored input skips the frames read ahead.
+float MultitrackEngine::catchUpInput(int inputChannels, float peak) {
+    oboe::AudioStream *input = getInputStream();
+    const int burst = input->getFramesPerBurst();
+    auto backlog = input->getAvailableFrames();
+    if (!backlog) return peak;
+    if (backlog.value() > mMaxBacklog.load(std::memory_order_relaxed)) {
+        mMaxBacklog.store(backlog.value(), std::memory_order_relaxed);
+    }
+    const int capacity = static_cast<int>(mReadAhead.size()) / std::max(1, inputChannels);
+    if (backlog.value() > kReadAheadAboveBursts * burst && capacity > 0) {
+        int excess = backlog.value() - kReadAheadCushionBursts * burst;
+        while (excess > 0) {
+            const auto read = input->read(mReadAhead.data(), std::min(excess, capacity), 0);
+            if (!read || read.value() <= 0) break;
+            peak = recordInput(mReadAhead.data(), read.value(), inputChannels, peak);
+            mReadAheadFrames.fetch_add(read.value(), std::memory_order_relaxed);
+            excess -= read.value();
+        }
+        backlog = input->getAvailableFrames();
+    }
+    if (backlog && backlog.value() > kMaxBacklogFrames) mBacklogExceeded.store(true, std::memory_order_relaxed);
+    return peak;
+}
+
+oboe::DataCallbackResult MultitrackEngine::onAudioReady(oboe::AudioStream *stream, void *audioData, int numFrames) {
+    const auto result = oboe::FullDuplexStream::onAudioReady(stream, audioData, numFrames);
+    // Oboe returns Stop when the input cannot be read or queried (e.g. a lost USB input); no error callback follows.
+    if (result == oboe::DataCallbackResult::Stop) {
+        mInputReadFailed.store(true, std::memory_order_relaxed);
+        mActive.store(false, std::memory_order_relaxed);
+    }
+    return result;
 }
 
 oboe::DataCallbackResult MultitrackEngine::PlaybackCallback::onAudioReady(oboe::AudioStream *stream, void *audioData,
@@ -535,8 +637,12 @@ oboe::DataCallbackResult MultitrackEngine::PlaybackCallback::onAudioReady(oboe::
     return oboe::DataCallbackResult::Continue;
 }
 
-void MultitrackEngine::onErrorBeforeClose(oboe::AudioStream * /* stream */, oboe::Result error) {
-    __android_log_print(ANDROID_LOG_WARN, kTag, "Stream error: %s", oboe::convertToText(error));
+void MultitrackEngine::onErrorBeforeClose(oboe::AudioStream *stream, oboe::Result error) {
+    const bool onInput = stream != nullptr && stream->getDirection() == oboe::Direction::Input;
+    __android_log_print(ANDROID_LOG_WARN, kTag, "Stream error on %s: %s", onInput ? "input" : "output",
+                        oboe::convertToText(error));
+    mStreamErrorOnInput.store(onInput, std::memory_order_relaxed);
+    mStreamError.store(static_cast<int>(error), std::memory_order_relaxed);
     mActive.store(false, std::memory_order_relaxed);
 }
 

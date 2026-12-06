@@ -109,7 +109,7 @@ You can also press **Record** without preparing a track. The new track then star
 
 Recordings are always saved without effects. Effects, volume and envelope only apply during playback and sharing – you can change them any time.
 
-On Android the screen stays on while recording and playing. If you turn it off, both continue in the background with a notification. If My Audio stops unexpectedly, one line names the reason, for example “Stopped: audio devices changed.”
+On Android the screen stays on while recording and playing. If you turn it off, both continue in the background with a notification. If My Audio stops unexpectedly, one line names the reason, for example “Stopped: audio devices changed.” It stays until you tap it.
 
 ## Track settings
 

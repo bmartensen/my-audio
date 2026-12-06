@@ -7,6 +7,7 @@ import android.os.Build
 import android.content.pm.ApplicationInfo
 import android.media.AudioManager
 import android.os.Bundle
+import java.io.File
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.edit
 import androidx.compose.runtime.mutableStateOf
 import com.martensening.my_audio.audio.AudioDevices
+import com.martensening.my_audio.audio.TransportLog
 import com.martensening.my_audio.platform.PreviewOutput
 import com.martensening.my_audio.ui.AndroidProjectPlatform
 import com.martensening.my_audio.ui.LiveInputs
@@ -32,6 +34,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Hardware volume keys always control media volume; the app has no master volume of its own.
         volumeControlStream = AudioManager.STREAM_MUSIC
+        // Starts and stops of Play and Record, kept to trace an unexpected stop (Android/data/<app>/files/logs).
+        val packageInfo = packageManager.getPackageInfo(packageName, 0)
+        TransportLog.open(File(getExternalFilesDir(null) ?: filesDir, "logs"),
+            "My Audio ${packageInfo.versionName} (${packageInfo.longVersionCode}), Android ${Build.VERSION.RELEASE} " +
+                "(API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
         // Buffer choice to the engine and live audition for library and effect dialogs, before any screen opens.
         LiveInputs.current = AndroidProjectPlatform(application).liveInput()
         // Effect previews play on the selected output like the transport does.

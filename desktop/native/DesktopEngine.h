@@ -76,6 +76,8 @@ public:
     void setMonitorChain(std::unique_ptr<LiveChain> chain) { mMonitor.setChain(std::move(chain)); }
     std::vector<int> currentDeviceIds();
     int transportXruns();
+    /** One line on the running or just ended transport for the transport log: device periods, drops, a lost device. */
+    std::string transportReport();
     int64_t stopTransport();
     int64_t positionFrames() const { return mPosition.load(std::memory_order_relaxed); }
     bool isActive() const { return mActive.load(std::memory_order_relaxed); }
@@ -128,6 +130,7 @@ private:
     WavWriter mReferenceWav;
     std::atomic<bool> mWriterRunning{false};
     std::atomic<int64_t> mDroppedFrames{0};
+    std::atomic<bool> mDeviceLost{false};
     std::thread mWriter;
 };
 

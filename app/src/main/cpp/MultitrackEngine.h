@@ -64,6 +64,11 @@ public:
     void setMonitorChain(std::unique_ptr<LiveChain> chain) { mMonitor.setChain(std::move(chain)); }
     std::vector<int> currentDeviceIds();
     int transportXruns();
+    /**
+     * One line on the running or just ended transport for the transport log: stream path, xruns of output and input
+     * since the start, input backlog, read-ahead and dropped frames and a stream error.
+     */
+    std::string transportReport();
     /** Stops any stream; returns the recorded frames for a recording, otherwise -1. */
     int64_t stopTransport();
     int64_t positionFrames() const { return mPosition.load(std::memory_order_relaxed); }
@@ -81,6 +86,8 @@ public:
     /** Jumps playback to a project frame; ignored while recording (a take runs on from its start). */
     void seekPlayback(int64_t frame);
 
+    /** Oboe's duplex callback; a failed input read makes it stop both streams, which ends the transport. */
+    oboe::DataCallbackResult onAudioReady(oboe::AudioStream *stream, void *audioData, int numFrames) override;
     oboe::DataCallbackResult onBothStreamsReady(const void *inputData, int numInputFrames,
                                                 void *outputData, int numOutputFrames) override;
     void onErrorBeforeClose(oboe::AudioStream *stream, oboe::Result error) override;
@@ -112,11 +119,18 @@ private:
     void writerLoop();
     void closeStreams();
     bool waitForWarmup();
-    int streamXruns() const;
+    /** Writes [frames] of interleaved input to the take and returns their highest level above [peak]. */
+    float recordInput(const float *input, int frames, int channels, float peak);
+    /** Reads the input beyond a small cushion into the take, so a backlog shrinks again; returns the new peak. */
+    float catchUpInput(int inputChannels, float peak);
+    int outputXruns() const;
+    int inputXruns() const;
+    int streamXruns() const { return outputXruns() + inputXruns(); }
 
     std::mutex mLock;
     StreamWarmup mWarmup;
-    int mStartXruns = 0;
+    int mStartOutputXruns = 0;
+    int mStartInputXruns = 0;
     int mLastStartError = kTransportStartOk;
     // Rendered stereo project mix after the master stage, index = project frame.
     std::vector<float> mMixLeft;
@@ -161,8 +175,16 @@ private:
     std::atomic<int> mProbeMaxBacklog{0};
     std::atomic<bool> mProbeSignal{false};
     std::atomic<bool> mProbeDone{false};
-    // Set when the input backlog runs away during a take; counts like a dropout, so the take stops with a message.
+    // Set when the input backlog runs away during a take although the callback reads ahead; counts like a dropout,
+    // so the take stops with a message.
     std::atomic<bool> mBacklogExceeded{false};
+    // Transport log of a take: the largest backlog seen, the frames read beyond the played ones, how it ended.
+    std::vector<float> mReadAhead;  // interleaved input read beyond the callback's own block
+    std::atomic<int> mMaxBacklog{0};
+    std::atomic<int64_t> mReadAheadFrames{0};
+    std::atomic<int> mStreamError{0};  // oboe::Result of an error callback, 0 = none
+    std::atomic<bool> mStreamErrorOnInput{false};
+    std::atomic<bool> mInputReadFailed{false};
     int64_t mInputFramesReadAtStart = 0;
     std::thread mWriter;
     WavWriter mWav;

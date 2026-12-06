@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.martensening.my_audio.MainActivity
 import com.martensening.my_audio.R
 import com.martensening.my_audio.ui.ProjectSession
+import com.martensening.my_audio.ui.StopReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -100,7 +101,7 @@ class AudioTransportService : Service() {
 
     override fun onDestroy() {
         // Explicit stop finishes/saves first. Unexpected teardown must also register the WAV.
-        if (!normalStop) session?.stopNow()
+        if (!normalStop) session?.stopNow(StopReason.System)
         focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         wakeLock?.let { if (it.isHeld) it.release() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
