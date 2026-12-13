@@ -4,7 +4,7 @@ Run these checks before publishing source, for example a fork's first export, a 
 
 ## What may be published
 
-Source, build scripts, tests, public artwork, license texts, wiki and harness files. Never local IDE/SDK settings, signing material, credentials, personal data or recordings, analysis results, session transcripts or build artifacts. Public author/contact details and public product identifiers (application or package IDs) are intentional.
+Source, build scripts, tests, public artwork, license texts, wiki and harness files (including `.claude/settings.json`, which turns off Claude Code commit and pull request attribution). Never local IDE/SDK settings, signing material, credentials, personal data or recordings, analysis results, session transcripts or build artifacts. Public author/contact details and public product identifiers (application or package IDs) are intentional.
 
 ## Audit
 
