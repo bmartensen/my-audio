@@ -129,8 +129,16 @@ void DesktopEngine::closeDevice() {
     mDevice = nullptr;
 }
 
+void DesktopEngine::closeInactiveMonitor() {
+    if (mDevice != nullptr && mMonitorOnly && !mActive.load(std::memory_order_relaxed)) {
+        closeDevice();
+        mMonitorOnly = false;
+    }
+}
+
 bool DesktopEngine::startPlayback(int64_t startFrame, int /* outputDeviceId */, bool /* bluetooth */) {
     std::lock_guard<std::mutex> guard(mLock);
+    closeInactiveMonitor();
     if (mDevice != nullptr || mMixLeft.empty()) return false;
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
@@ -151,6 +159,7 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
                                    int /* outputDeviceId */, int /* inputDeviceId */, bool /* handsFreeInput */,
                                    bool /* bluetooth */, InputChannel inputChannel, StreamPath /* streamPath */) {
     std::lock_guard<std::mutex> guard(mLock);
+    closeInactiveMonitor();
     if (mDevice != nullptr) return false;
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
     mSeekRequest = -1;
@@ -189,6 +198,7 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
 bool DesktopEngine::startMonitoring(int /* outputDeviceId */, int /* inputDeviceId */, bool /* handsFreeInput */,
                                     bool /* bluetooth */, InputChannel inputChannel) {
     std::lock_guard<std::mutex> guard(mLock);
+    closeInactiveMonitor();
     if (mDevice != nullptr) return false;
     mInputPeak = 0.0f;
     if (!openDevice(true, inputChannel)) return false;

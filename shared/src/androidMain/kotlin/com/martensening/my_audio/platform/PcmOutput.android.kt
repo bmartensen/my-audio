@@ -28,13 +28,21 @@ actual fun openPcmOutput(sampleRate: Int, channels: Int): PcmOutput? = runCatchi
         .setBufferSizeInBytes(maxOf(minimum, sampleRate / 12 * channels * Float.SIZE_BYTES))
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
-    // Like Play and Record: the device chosen in the settings, not just the system's default output.
-    runCatching { PreviewOutput.device() }.getOrNull()?.let { track.setPreferredDevice(it) }
-    track.play()
+    if (track.state != AudioTrack.STATE_INITIALIZED) {
+        runCatching { track.release() }
+        return@runCatching null
+    }
+    try {
+        // Like Play and Record: the device chosen in the settings, not just the system's default output.
+        runCatching { PreviewOutput.device() }.getOrNull()?.let { track.setPreferredDevice(it) }
+        track.play()
+    } catch (error: Throwable) {
+        runCatching { track.release() }
+        throw error
+    }
     object : PcmOutput {
-        override fun write(samples: FloatArray, count: Int) {
-            track.write(samples, 0, count, AudioTrack.WRITE_BLOCKING)
-        }
+        override fun write(samples: FloatArray, count: Int): Boolean =
+            runCatching { track.write(samples, 0, count, AudioTrack.WRITE_BLOCKING) >= 0 }.getOrDefault(false)
 
         override fun close() {
             runCatching {
@@ -42,7 +50,7 @@ actual fun openPcmOutput(sampleRate: Int, channels: Int): PcmOutput? = runCatchi
                 track.flush()
                 track.stop()
             }
-            track.release()
+            runCatching { track.release() }
         }
     }
 }.getOrNull()

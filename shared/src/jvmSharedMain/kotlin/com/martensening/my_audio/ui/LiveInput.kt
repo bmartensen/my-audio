@@ -2,6 +2,7 @@ package com.martensening.my_audio.ui
 
 import com.martensening.my_audio.audio.AudioEngine
 import com.martensening.my_audio.audio.TransportRoute
+import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.platform.Log
 import kotlinx.coroutines.delay
 
@@ -20,6 +21,14 @@ enum class LiveStart { Started, NoPermission, Failed }
 interface LiveInput {
     /** A reason to warn before monitoring on the current output, or null. */
     fun warning(): LiveWarning?
+
+    /** True while live monitoring is running and its native stream is still active. */
+    val isActive: Boolean get() = false
+
+    /** Replaces the live monitor effect chain (null silences monitoring); safe while running. */
+    suspend fun setChain(chain: List<EffectSlot>?) {
+        AudioEngine.setMonitor(chain)
+    }
 
     /** Opens microphone and output; any running project playback has to be stopped first. */
     suspend fun start(): LiveStart
@@ -42,12 +51,23 @@ class PlatformLiveInput(
     private val hasPermission: () -> Boolean,
     private val warningOf: (TransportRoute) -> LiveWarning?
 ) : LiveInput {
+    @Volatile
     private var running = false
+
+    override val isActive: Boolean get() = running && AudioEngine.isActive
 
     override fun warning(): LiveWarning? = warningOf(platform.route())
 
     override suspend fun start(): LiveStart {
-        if (!hasPermission()) return LiveStart.NoPermission
+        if (!hasPermission()) {
+            stop()
+            return LiveStart.NoPermission
+        }
+        if (running) {
+            if (AudioEngine.isActive) return LiveStart.Started
+            // The stream ended asynchronously (e.g. disconnect or preemption); close it before reopening.
+            stop()
+        }
         // A project playback stopped for the audition may still be closing its stream.
         repeat(STOP_WAIT_STEPS) { if (AudioEngine.isActive) delay(STOP_WAIT_MILLIS) }
         val route = platform.route()

@@ -5,8 +5,8 @@ package com.martensening.my_audio.platform
  * transport: Android uses an AudioTrack, the desktop Java Sound. Interleaved samples -1..1.
  */
 interface PcmOutput {
-    /** Blocks until the samples are queued. */
-    fun write(samples: FloatArray, count: Int)
+    /** Blocks until the samples are queued; returns false if the output failed and must be closed. */
+    fun write(samples: FloatArray, count: Int): Boolean
     fun close()
 }
 
