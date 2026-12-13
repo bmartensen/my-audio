@@ -7,6 +7,8 @@ permalink: /download/android/
   Stable address of the current Android download, for pages outside this site (the martensening.com product
   page) that should not change with every release. It follows the same switch as the landing pages: with
   release_downloads the APK of release v<release>, otherwise the repository's latest release page.
+  The page renders first so the tab never stays blank while the browser downloads the file, then starts
+  the download and continues to the user guide in the browser's language.
 {%- endcomment -%}
 {%- if site.release_downloads -%}
   {%- capture target -%}{{ site.repository_url }}/releases/download/v{{ site.release }}/MyAudio-{{ site.release }}.apk{%- endcapture -%}
@@ -19,14 +21,59 @@ permalink: /download/android/
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>{{ site.title }} – Android</title>
-  <meta http-equiv="refresh" content="0; url={{ target }}">
-  <script>location.replace('{{ target }}');</script>
+  <noscript><meta http-equiv="refresh" content="1; url={{ target }}"></noscript>
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
 </head>
 <body>
   <main class="content">
     <h1>My Audio</h1>
-    <p><a href="{{ target }}">{{ target }}</a></p>
+    <p id="status">Download starting …</p>
+    <p id="actions">
+      <span id="fallback">If not:</span>
+      <a id="download-link" href="{{ target }}">Download My Audio for Android</a>
+      ·
+      <a id="guide-link" href="{{ '/en/guide/#getting-started' | relative_url }}">Open guide</a>
+    </p>
   </main>
+  <script>
+    (function () {
+      var languages = navigator.languages || [navigator.language || ''];
+      var german = false;
+      for (var i = 0; i < languages.length; i++) {
+        var code = String(languages[i]).toLowerCase();
+        if (code.indexOf('de') === 0) { german = true; break; }
+        if (code.indexOf('en') === 0) break;
+      }
+      var guideUrl = german
+        ? '{{ "/de/guide/#erste-schritte" | relative_url }}'
+        : '{{ "/en/guide/#getting-started" | relative_url }}';
+      if (german) {
+        document.documentElement.lang = 'de';
+        document.getElementById('status').textContent = 'Der Download startet …';
+        document.getElementById('fallback').textContent = 'Falls nicht:';
+        document.getElementById('download-link').textContent = 'My Audio für Android laden';
+        var guide = document.getElementById('guide-link');
+        guide.textContent = 'Zur Anleitung';
+        guide.href = guideUrl;
+      }
+      var target = '{{ target }}';
+      var directDownload = {{ site.release_downloads | jsonify }};
+      function start() {
+        window.setTimeout(function () {
+          if (directDownload) {
+            window.location.href = target;
+            window.setTimeout(function () { window.location.replace(guideUrl); }, 4000);
+          } else {
+            window.location.replace(target);
+          }
+        }, 300);
+      }
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', start);
+      } else {
+        start();
+      }
+    })();
+  </script>
 </body>
 </html>

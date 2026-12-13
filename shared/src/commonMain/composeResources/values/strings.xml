@@ -388,4 +388,17 @@
     <string name="track_latency">Latency</string>
     <string name="track_offset">Offset</string>
     <string name="track_latency_adopt">Use calibration (%1$s)</string>
+    <string name="chain_preset_load">Load preset</string>
+    <string name="chain_preset_save">Save preset</string>
+    <string name="chain_preset_save_title">Save preset</string>
+    <string name="chain_preset_name">Name</string>
+    <string name="chain_preset_overwrite_question">Overwrite preset?</string>
+    <string name="chain_preset_overwrite_info">“%1$s” will be replaced.</string>
+    <string name="action_overwrite">Overwrite</string>
+    <string name="library_section_chains">Effect chains</string>
+    <string name="action_rename">Rename</string>
+    <string name="chain_preset_rename_title">Rename preset</string>
+    <string name="chain_preset_name_exists">Name already used</string>
+    <string name="chain_preset_delete_question">Delete preset?</string>
+    <string name="chain_preset_delete_info">“%1$s” will be deleted. Projects keep their effects.</string>
 </resources>

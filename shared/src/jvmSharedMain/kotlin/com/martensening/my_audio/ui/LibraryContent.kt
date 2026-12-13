@@ -7,6 +7,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
+import com.martensening.my_audio.data.ChainPreset
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.data.ToneKind
 import com.martensening.my_audio.data.ToneImportResult
@@ -23,6 +25,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.martensening.my_audio.audio.AirwindowsCatalog
@@ -106,13 +112,17 @@ fun LibraryContent(
     library: EffectLibrary,
     onBack: () -> Unit,
     tones: ToneLibrary? = ToneLibrary.current,
-    onImportTones: (((ToneImportResult?) -> Unit) -> Unit)? = null
+    onImportTones: (((ToneImportResult?) -> Unit) -> Unit)? = null,
+    chainPresets: ChainPresetLibrary? = null
 ) {
     val selection by library.selection.collectAsState()
     val toneList by remember(tones) { tones?.tones ?: MutableStateFlow(emptyList()) }.collectAsState()
+    val presetList by remember(chainPresets) { chainPresets?.presets ?: MutableStateFlow(emptyList()) }.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var removingTone by remember { mutableStateOf<String?>(null) }
+    var renamingPreset by remember { mutableStateOf<String?>(null) }
+    var deletingPreset by remember { mutableStateOf<String?>(null) }
     fun importTones() = onImportTones?.invoke { result ->
         // Imported tones are selected right away, so "Add effect" offers them.
         result?.added?.forEach { library.setSelected(EffectLibrary.toneId(it.hash), true) }
@@ -192,6 +202,48 @@ fun LibraryContent(
             )
         }
     }
+    renamingPreset?.let { oldName ->
+        val libraryStore = chainPresets
+        if (libraryStore == null || libraryStore.find(oldName) == null) {
+            renamingPreset = null
+        } else {
+            RenameChainPresetDialog(
+                currentName = oldName,
+                nameExists = { candidate ->
+                    val existing = libraryStore.find(candidate)
+                    existing != null && !existing.name.equals(oldName, ignoreCase = true)
+                },
+                onRename = { newName ->
+                    val oldId = chainPresetId(oldName)
+                    if (libraryStore.rename(oldName, newName)) {
+                        if (audition.playing == oldId || audition.live == oldId) audition.stop()
+                        if (expandedId == oldId) expandedId = chainPresetId(newName.trim())
+                    }
+                    renamingPreset = null
+                },
+                onDismiss = { renamingPreset = null }
+            )
+        }
+    }
+    deletingPreset?.let { name ->
+        val libraryStore = chainPresets
+        if (libraryStore == null || libraryStore.find(name) == null) {
+            deletingPreset = null
+        } else {
+            ConfirmDeleteDialog(
+                title = stringResource(Res.string.chain_preset_delete_question),
+                message = formatResource(Res.string.chain_preset_delete_info, name),
+                onConfirm = {
+                    val id = chainPresetId(name)
+                    if (audition.playing == id || audition.live == id) audition.stop()
+                    if (expandedId == id) expandedId = null
+                    libraryStore.remove(name)
+                    deletingPreset = null
+                },
+                onDismiss = { deletingPreset = null }
+            )
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var filterKey by rememberSaveable { mutableStateOf("") }
     val categories = remember { AirwindowsCatalog.effects.map { it.category }.distinct().sorted() }
@@ -236,6 +288,14 @@ fun LibraryContent(
     // The section with its import button stays visible without filter, also while it is still empty.
     val showToneSection = onImportTones != null && (shownTones.isNotEmpty() || (query.isBlank() && filter == LibraryFilter.All))
     val shownAirwindows = airwindows.filter { it.matches() }
+    val chainSummaries = presetList.associateWith { chainSummary(it.chain) }
+    val shownChains = if (filter == LibraryFilter.All) {
+        val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+        presetList.filter { preset ->
+            val text = "${preset.name} ${chainSummaries[preset].orEmpty()}".lowercase()
+            words.all { it in text }
+        }
+    } else emptyList()
 
     Scaffold(
         topBar = { BackTopAppBar(title = stringResource(Res.string.library_title), onBack = onBack) },
@@ -289,6 +349,45 @@ fun LibraryContent(
                 modifier = Modifier.widthIn(max = PanelMaxWidth).fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
+                if (shownChains.isNotEmpty()) {
+                    item(key = "chains") { LibraryHeader(stringResource(Res.string.library_section_chains)) }
+                    items(shownChains, key = { chainPresetId(it.name) }) { preset ->
+                        val id = chainPresetId(preset.name)
+                        val isExpanded = expandedId == id
+                        ChainPresetLibraryRow(
+                            preset = preset,
+                            summary = chainSummaries[preset].orEmpty(),
+                            expanded = isExpanded,
+                            playing = audition.playing == id,
+                            onToggleExpanded = {
+                                if (isExpanded) {
+                                    expandedId = null
+                                    if (audition.playing == id || audition.live == id) audition.stop()
+                                } else {
+                                    expandedId = id
+                                    tuned = null
+                                }
+                            },
+                            onPlay = {
+                                expandedId = id
+                                tuned = null
+                                audition.toggle(id, preset.chain, emptyList())
+                            },
+                            controls = {
+                                AuditionControls(audition, id, { preset.chain }, { emptyList() },
+                                    live = true, modifier = Modifier.padding(bottom = 8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { renamingPreset = preset.name }) {
+                                        Text(stringResource(Res.string.action_rename))
+                                    }
+                                    TextButton(onClick = { deletingPreset = preset.name }) {
+                                        Text(stringResource(Res.string.action_delete))
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
                 if (shownOwn.isNotEmpty()) {
                     item(key = "own") { LibraryHeader(stringResource(Res.string.library_section_own)) }
                     items(shownOwn, key = { it.id }) { entry -> EntryRow(entry) }
@@ -321,7 +420,7 @@ fun LibraryContent(
                         )
                     }
                 }
-                if (shownOwn.isEmpty() && shownAirwindows.isEmpty() && !showToneSection) {
+                if (shownChains.isEmpty() && shownOwn.isEmpty() && shownAirwindows.isEmpty() && !showToneSection) {
                     item(key = "empty") {
                         Text(
                             stringResource(Res.string.library_empty),
@@ -401,4 +500,85 @@ private fun LibraryRow(
         if (expanded) Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { controls() }
         HorizontalDivider()
     }
+}
+
+private fun chainPresetId(name: String) = "chain:$name"
+
+/** One saved effect chain preset in the library: name, slot summary, quick audition and expanded actions. */
+@Composable
+private fun ChainPresetLibraryRow(
+    preset: ChainPreset,
+    summary: String,
+    expanded: Boolean,
+    playing: Boolean,
+    onToggleExpanded: () -> Unit,
+    onPlay: () -> Unit,
+    controls: @Composable () -> Unit
+) {
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable(onClick = onToggleExpanded).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(preset.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(onClick = onPlay) {
+                Icon(
+                    painterResource(if (playing) Res.drawable.ic_stop else Res.drawable.ic_play),
+                    contentDescription = stringResource(if (playing) Res.string.effect_audition_stop else Res.string.effect_audition_play),
+                    tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (expanded) Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { controls() }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun RenameChainPresetDialog(
+    currentName: String,
+    nameExists: (String) -> Boolean,
+    onRename: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf(currentName) }
+    val trimmed = name.trim()
+    val duplicate = trimmed.isNotEmpty() && nameExists(trimmed)
+    val valid = trimmed.isNotEmpty() && !duplicate
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.chain_preset_rename_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(Res.string.chain_preset_name)) },
+                singleLine = true,
+                isError = duplicate,
+                supportingText = if (duplicate) {
+                    { Text(stringResource(Res.string.chain_preset_name_exists)) }
+                } else null,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onRename(trimmed) }),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onRename(trimmed) }, enabled = valid) {
+                Text(stringResource(Res.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+        }
+    )
 }

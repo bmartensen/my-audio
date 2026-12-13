@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.NormalizeEffect
 import com.martensening.my_audio.data.ReverbEffect
@@ -99,7 +100,8 @@ fun TrackSettingsDialog(
     auditionSource: AuditionSource = SampleAuditionSource,
     calibratedLatencyFrames: Long? = null,
     /** Saves the edits like Done and adds a copy below; null hides the action (the empty record track). */
-    onDuplicate: ((Track) -> Unit)? = null
+    onDuplicate: ((Track) -> Unit)? = null,
+    presets: ChainPresetLibrary? = null
 ) {
     val audition = rememberEffectAudition(auditionSource)
     var name by rememberSaveable { mutableStateOf(track.name) }
@@ -258,7 +260,8 @@ fun TrackSettingsDialog(
                 }
 
                 SectionTitle(Res.string.track_effects)
-                EffectChainEditor(chain, onChange = { chain = it }, choices = choices, audition = audition, live = true)
+                EffectChainEditor(chain, onChange = { chain = it }, choices = choices, audition = audition,
+                    live = true, presets = presets)
 
                 SectionTitle(Res.string.track_section_channel)
                 VolumeSlider(volume) { volume = it }
@@ -292,7 +295,8 @@ fun MasterSettingsDialog(
     choices: List<EffectChoice>,
     onSave: (List<EffectSlot>, Float) -> Unit,
     onDismiss: () -> Unit,
-    auditionSource: AuditionSource = SampleAuditionSource
+    auditionSource: AuditionSource = SampleAuditionSource,
+    presets: ChainPresetLibrary? = null
 ) {
     var edited by remember { mutableStateOf(chain) }
     var editedVolume by remember { mutableStateOf(volume) }
@@ -304,7 +308,7 @@ fun MasterSettingsDialog(
         title = { Text(stringResource(Res.string.master_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                EffectChainEditor(edited, onChange = { edited = it }, choices = choices, audition = audition)
+                EffectChainEditor(edited, onChange = { edited = it }, choices = choices, audition = audition, presets = presets)
                 VolumeSlider(editedVolume) { editedVolume = it }
             }
         },

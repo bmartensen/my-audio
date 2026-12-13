@@ -12,7 +12,7 @@
 | `/de/legal/`, `/en/legal/` | Legal notice |
 | `/` | Chooses `/de/` or `/en/` from the browser language, with visible links as fallback |
 | `/anleitung/` | Redirect to `/de/guide/`, keeping the `#section` anchor (earlier address) |
-| `/download/android/` | Stable address of the current Android download for other sites: forwards to the APK of `release` (or to `releases/latest` while `release_downloads` is off) |
+| `/download/android/` | Stable address of the current Android download for other sites: renders a short progress notice in the browser's language, starts the APK download of `release` and continues to the guide (or forwards to `releases/latest` while `release_downloads` is off) |
 
 Both languages use identical slugs; `_layouts/default.html` derives navigation, footer and the language switch from `page.lang` and `page.url`, so a new page only needs `lang` and `permalink`. Redirect pages use `_layouts/redirect.html`. `repository_url` in `_config.yml` identifies the repository, so forks can publish their own site.
 

@@ -135,7 +135,8 @@ fun ProjectContent(
     var editingSettings by rememberSaveable { mutableStateOf(false) }
     val notesState = rememberSaveableStateHolder()
     // A running transport also keeps the screen on, so the device does not throttle a take while it is locked.
-    KeepScreenOn(notesVisible || state.tunerOpen || state.mode != TransportMode.Idle || state.preparingTransport)
+    KeepScreenOn(notesVisible || state.tunerOpen || state.mode != TransportMode.Idle ||
+        state.preparingTransport || state.finishingTransport)
 
     LaunchedEffect(Unit) { viewModel.onEnter() }
     LaunchedEffect(autoRecord) {
@@ -175,7 +176,7 @@ fun ProjectContent(
     project?.tracks?.firstOrNull { it.id == envelopeTrack }?.let { track ->
         VolumeEnvelopeScreen(track, state.waveforms[track.id], project.sampleRate,
             playing = state.mode == TransportMode.Playing, positionFrames = state.positionFrames,
-            busy = state.mode == TransportMode.Loading || state.preparingTransport,
+            busy = state.mode == TransportMode.Loading || state.preparingTransport || state.finishingTransport,
             onPreview = { points, frame -> viewModel.previewEnvelope(track, points, frame) },
             onStop = viewModel::stopTransportAsync, onSeek = viewModel::seekTo,
             onSave = { viewModel.finishPreview(track, it) { envelopeTrack = null } },
@@ -206,7 +207,8 @@ fun ProjectContent(
                 UndoButtons(state, onUndo = viewModel::undo, onRedo = viewModel::redo)
                 NotesButton(enabled = project != null, notesVisible = notesVisible, onNotes = { notesVisible = !notesVisible })
                 ShareMenu(
-                    enabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.exporting && !state.importing && project != null,
+                    enabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
+                        !state.exporting && !state.importing && project != null,
                     exporting = state.exporting,
                     mixAvailable = project?.audibleTracks?.isNotEmpty() == true,
                     stemsAvailable = project?.tracks?.isNotEmpty() == true,
@@ -293,8 +295,8 @@ fun ProjectContent(
         NotesEditor(project.notes, project.notesTextSize, onSave = viewModel::saveNotes, onDismiss = { editingNotes = false })
     }
     if (editingSettings && project != null) {
-        val toolsEnabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.exporting &&
-            !state.importing && !state.tunerBusy
+        val toolsEnabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
+            !state.exporting && !state.importing && !state.tunerBusy
         ProjectSettingsDialog(
             notesScroll = project.notesScroll,
             preRoll = project.preRoll,
@@ -336,7 +338,8 @@ fun ProjectContent(
             onDuplicate = viewModel::duplicateTrack,
             calibratedLatencyFrames = state.latencyFrames,
             onDismiss = { editingTrack = null },
-            auditionSource = remember(track.id) { viewModel.trackAuditionSource(track.id) }
+            auditionSource = remember(track.id) { viewModel.trackAuditionSource(track.id) },
+            presets = viewModel.chainPresets
         )
     }
     if (editingRecordTrack && project != null) {
@@ -347,7 +350,8 @@ fun ProjectContent(
             track = record.asTrack(defaultName),
             choices = effectChoices,
             onSave = { edited -> viewModel.setRecordTrackSettings(record.withSettingsOf(edited, defaultName)) },
-            onDismiss = { editingRecordTrack = false }
+            onDismiss = { editingRecordTrack = false },
+            presets = viewModel.chainPresets
         )
     }
     if (editingMaster && project != null) {
@@ -357,7 +361,8 @@ fun ProjectContent(
             choices = effectChoices,
             onSave = { chain, volume -> viewModel.setMaster(chain, volume) },
             onDismiss = { editingMaster = false },
-            auditionSource = remember { viewModel.masterAuditionSource() }
+            auditionSource = remember { viewModel.masterAuditionSource() },
+            presets = viewModel.chainPresets
         )
     }
     if (editingMetronome && project != null) {
@@ -395,7 +400,7 @@ private fun TrackList(
     // A prepared empty track receives the next take; without one, the last take offers the retake deletion.
     val emptyRecordTrack = project.recordTrack != null
     val lastTake = project.tracks.lastOrNull()?.takeUnless { emptyRecordTrack }
-    val editable = state.mode == TransportMode.Idle && !state.preparingTransport && !state.exporting
+    val editable = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport && !state.exporting
     // A tap on the timeline seeks while playing and sets the start marker while stopped.
     val seek = onSeek.takeIf { state.mode == TransportMode.Playing || editable }
     // Shown whenever nothing plays or records, also while the mix is rendered after a change.
@@ -810,7 +815,8 @@ private fun MasterCard(chain: List<EffectSlot>, volume: Float, editable: Boolean
  */
 @Composable
 private fun UndoButtons(state: ProjectUiState, onUndo: () -> Unit, onRedo: () -> Unit) {
-    val idle = state.mode == TransportMode.Idle && !state.preparingTransport && !state.exporting && !state.importing
+    val idle = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
+        !state.exporting && !state.importing
     // Redo appears to the left, so Undo keeps its place and quick repeated taps never hit Redo.
     if (state.canRedo) {
         IconButton(onClick = onRedo, enabled = idle) {
@@ -1116,7 +1122,7 @@ private fun PlayButton(state: ProjectUiState, onPlay: () -> Unit) {
             val playing = state.mode == TransportMode.Playing
             FilledTonalIconButton(
                 onClick = onPlay,
-                enabled = !state.preparingTransport && (state.mode == TransportMode.Idle || playing),
+                enabled = !state.preparingTransport && !state.finishingTransport && (state.mode == TransportMode.Idle || playing),
                 modifier = Modifier.size(56.dp)
             ) {
                 Icon(
@@ -1130,11 +1136,14 @@ private fun PlayButton(state: ProjectUiState, onPlay: () -> Unit) {
 
 @Composable
 private fun RecordControl(state: ProjectUiState, onRecord: () -> Unit) {
-    // During the pre-roll the button shows Stop: a tap cancels the countdown.
+    // During the pre-roll the button shows Stop: a tap cancels the countdown. While a stopped take is
+    // still saving and rendering (Idle + finishingTransport), Record stays enabled and queues the next take.
     val countingDown = state.preRollMillis != null
+    val stoppingTake = state.mode == TransportMode.Recording && state.finishingTransport
     RecordButton(
         recording = state.mode == TransportMode.Recording || countingDown,
-        enabled = countingDown || (!state.preparingTransport && (state.mode == TransportMode.Idle || state.mode == TransportMode.Recording)),
+        enabled = countingDown || (!state.preparingTransport && !stoppingTake &&
+            (state.mode == TransportMode.Idle || state.mode == TransportMode.Recording)),
         onClick = onRecord
     )
 }

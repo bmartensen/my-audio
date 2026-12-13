@@ -123,10 +123,11 @@ class DesktopHome(
         val byName = files.associateBy { it.name }
         val ordered = ProjectArchive.audioEntries(byName.keys.toList()).mapNotNull(byName::get)
         if (ordered.isEmpty()) return null
+        val trackNames = ProjectArchive.trackNames(ordered.map { it.name })
         val takes = ordered.mapIndexed { index, file ->
             val target = File(work, "$index.wav")
             val frames = DesktopAudioImport.decodeToWav(file, target, NativeAudio.SAMPLE_RATE)
-            val trackName = ProjectArchive.trackName(file.name) ?: getString(Res.string.track_default_name, index + 1)
+            val trackName = trackNames[index] ?: getString(Res.string.track_default_name, index + 1)
             ProjectRepository.ImportedTake(trackName, target, frames, com.martensening.my_audio.audio.PcmWavInfo.read(target).channels)
         }
         // Named after the folder the files came from, like a ZIP after its file.
@@ -138,6 +139,7 @@ class DesktopHome(
     private suspend fun importAudio(zipFile: File, work: File): Project? = ZipFile(zipFile).use { zip ->
         val names = ProjectArchive.audioEntries(zip.entries().toList().map { it.name })
         if (names.isEmpty()) return null
+        val trackNames = ProjectArchive.trackNames(names)
         val takes = names.mapIndexed { index, name ->
             // Entry paths never become target paths; each file is unpacked under a fixed name.
             val source = File(work, "source.${name.substringAfterLast('.').lowercase()}")
@@ -148,7 +150,7 @@ class DesktopHome(
             } finally {
                 source.delete()
             }
-            val trackName = ProjectArchive.trackName(name) ?: getString(Res.string.track_default_name, index + 1)
+            val trackName = trackNames[index] ?: getString(Res.string.track_default_name, index + 1)
             Log.i(TAG, "Imported $name as $trackName: $frames frames")
             ProjectRepository.ImportedTake(trackName, target, frames, com.martensening.my_audio.audio.PcmWavInfo.read(target).channels)
         }

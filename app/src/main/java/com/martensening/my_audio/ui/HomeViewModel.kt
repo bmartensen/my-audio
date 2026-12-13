@@ -132,6 +132,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 name to source
             }
         }
+        val trackNames = ProjectArchive.trackNames(sources.map { it.first })
         val decoding = Dispatchers.Default.limitedParallelism(PARALLEL_DECODES)
         val takes = coroutineScope {
             sources.mapIndexed { index, (name, source) ->
@@ -143,7 +144,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     } finally {
                         source.delete()
                     }
-                    val trackName = ProjectArchive.trackName(name) ?: app.getString(R.string.track_default_name, index + 1)
+                    val trackName = trackNames[index] ?: app.getString(R.string.track_default_name, index + 1)
                     Log.i(TAG, "Imported $name as $trackName: $frames frames in ${(System.nanoTime() - started) / 1_000_000} ms")
                     ProjectRepository.ImportedTake(trackName, target, frames, com.martensening.my_audio.audio.PcmWavInfo.read(target).channels)
                 }

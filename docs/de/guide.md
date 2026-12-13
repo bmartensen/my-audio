@@ -126,6 +126,7 @@ Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. 
 
 **Effekte** – bis zu sechs, von oben nach unten durchlaufen:
 - **Effekt hinzufügen** bietet die in der [Bibliothek](#effekt-bibliothek) ausgewählten Effekte an.
+- **Vorlage speichern** legt die aktuelle Kette unter einem Namen ab, **Vorlage laden** übernimmt eine gespeicherte Kette für Spuren oder den Master.
 - **Griff links** (zwei Striche): ziehen ändert die Reihenfolge.
 - **Häkchen:** schaltet den Effekt aus, ohne seine Einstellungen zu verlieren.
 - **Papierkorb:** entfernt den Effekt.
@@ -296,6 +297,7 @@ Die Bibliothek enthält **EQ (My Audio)**, **Hall (My Audio)**, deine importiert
 - **Suchen** nach Name oder Beschreibung, **Filter** nach **Alle**, **Ausgewählt** oder Kategorie.
 - Tippen auf einen **Effekt** klappt ihn mit Beschreibung und Reglern auf. **▶** spielt ihn sofort an. Aufgeklappt gibt es **Probehören** und **Live** mit **Mit / Ohne**.
 - Das **Häkchen** wählt einen Effekt für **Effekt hinzufügen** in den Spuren aus.
+- **Effektketten** zeigt deine gespeicherten Vorlagen. Tippen klappt eine Kette für **Probehören**, **Live**, **Umbenennen** und **Löschen** auf.
 
 ## Amp-Modelle und Boxen
 

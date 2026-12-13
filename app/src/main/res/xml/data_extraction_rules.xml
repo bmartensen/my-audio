@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Android 12+: projects and the effect library travel with cloud backups and device transfers.
+  Android 12+: projects, setlists, the effect library, imported tones and saved effect chain presets
+  travel with cloud backups and device transfers.
   Calibration, device selection and the buffer setting describe this phone's audio route and are excluded.
   Keep in sync with backup_rules.xml (Android 10 and 11).
 -->

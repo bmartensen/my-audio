@@ -149,6 +149,44 @@ class ProjectArchiveTest {
     @Test
     fun ownStemsComeBackWithTheirTrackNames() {
         val names = ProjectArchive.stemNames(listOf(track(1).copy(name = "Gesang"), track(2).copy(name = "Gitarre")))
-        assertEquals(listOf("Gesang", "Gitarre"), ProjectArchive.audioEntries(names.reversed()).map { ProjectArchive.trackName(it) })
+        assertEquals(listOf("Gesang", "Gitarre"), ProjectArchive.trackNames(ProjectArchive.audioEntries(names.reversed())))
+    }
+
+    @Test
+    fun shortensImportedTrackNamesBySharedBeginning() {
+        val stems = listOf(
+            "Identität - 03 - Sternenklar (Backing Vocals).mp3",
+            "Identität - 03 - Sternenklar (Bass).mp3",
+            "Identität - 03 - Sternenklar (Drums).mp3",
+            "Identität - 03 - Sternenklar (Guitar).mp3"
+        )
+        assertEquals(listOf("Backing Vocals", "Bass", "Drums", "Guitar"), ProjectArchive.trackNames(stems))
+
+        // Only cut at separators: "Backing Vocals" and "Bass" share "Ba", which stays.
+        assertEquals(
+            listOf("Backing Vocals", "Bass"),
+            ProjectArchive.trackNames(listOf("Identität - 03 - Sternenklar (Backing Vocals).mp3", "Identität - 03 - Sternenklar (Bass).mp3"))
+        )
+        assertEquals(listOf("Backing Vocals", "Bass"), ProjectArchive.trackNames(listOf("Backing Vocals.mp3", "Bass.mp3")))
+
+        // Leading track numbers are stripped before finding the shared prefix, and edge separators are trimmed.
+        assertEquals(
+            listOf("Bass", "Drums"),
+            ProjectArchive.trackNames(listOf("01 Song_Bass.wav", "02 Song_Drums.wav"))
+        )
+        assertEquals(
+            listOf("Vocals (Lead)", "Guitar (Rhythm)"),
+            ProjectArchive.trackNames(listOf("Song (Live) - Vocals (Lead).mp3", "Song (Live) - Guitar (Rhythm).mp3"))
+        )
+
+        // Single file or an empty remainder keeps the full names.
+        assertEquals(
+            listOf("Identität - 03 - Sternenklar (Bass)"),
+            ProjectArchive.trackNames(listOf("Identität - 03 - Sternenklar (Bass).mp3"))
+        )
+        assertEquals(
+            listOf("Song", "Song (Bass)"),
+            ProjectArchive.trackNames(listOf("Song.mp3", "Song (Bass).mp3"))
+        )
     }
 }

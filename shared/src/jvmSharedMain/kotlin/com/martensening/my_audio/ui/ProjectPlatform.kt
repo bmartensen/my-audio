@@ -1,6 +1,7 @@
 package com.martensening.my_audio.ui
 
 import com.martensening.my_audio.audio.TransportRoute
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectLibrary
 import com.martensening.my_audio.data.ProjectRepository
 import java.io.File
@@ -23,6 +24,9 @@ interface ProjectPlatform {
 
     /** The effect selection of this device ("Add effect" offers only these). */
     val effectLibrary: EffectLibrary
+
+    /** Saved effect chain presets shared across tracks and the master. */
+    val chainPresets: ChainPresetLibrary
 
     /** Scratch space for exports; the latest export replaces the previous one. */
     val cacheDir: File

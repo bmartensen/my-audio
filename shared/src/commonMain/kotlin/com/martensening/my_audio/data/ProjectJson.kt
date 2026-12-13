@@ -193,7 +193,7 @@ object ProjectJson {
         if (effects.chain.isNotEmpty()) put("chain", chainJson(effects.chain))
     }.with(effects.unknown)
 
-    private fun chainJson(chain: List<EffectSlot>) = buildJsonArray {
+    internal fun chainJson(chain: List<EffectSlot>) = buildJsonArray {
         for (slot in chain) add(slotJson(slot))
     }
 
@@ -275,7 +275,7 @@ object ProjectJson {
      * sound after saving, so it stays as a [ChainEffect.Unknown] slot that is shown but not rendered. Airwindows
      * effects are likewise kept by name even if this build lacks one.
      */
-    private fun parseChain(json: JsonArray?): List<EffectSlot> = json.orEmpty().map { element ->
+    internal fun parseChain(json: JsonArray?): List<EffectSlot> = json.orEmpty().map { element ->
         val slot = JsonFields(element as? JsonObject ?: throw IllegalArgumentException("Effect slot is not an object"))
         val enabled = slot.optBoolean("enabled", true)
         when (val type = slot.optString("type", "")) {
