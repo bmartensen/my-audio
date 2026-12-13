@@ -72,7 +72,7 @@ def validate_file(relative: str, data: bytes) -> None:
     # see .agents/harness.md), never client credentials/state.
     if parts[0] in ('.codex', '.claude', '.gemini', '.agent'):
         shared_settings = len(parts) == 2 and parts[0] == '.claude' and parts[1] == 'settings.json'
-        skill = len(parts) == 4 and parts[1] == 'skills' and parts[2] in ('start', 'wrap', 'grill-me') and parts[3] == 'skill.md'
+        skill = len(parts) == 4 and parts[1] == 'skills' and parts[2] in ('start', 'wrap', 'decide') and parts[3] == 'skill.md'
         if not (shared_settings or skill):
             raise ValueError(f'Unexpected client configuration: {relative}')
     for label, pattern in SECRET_PATTERNS.items():

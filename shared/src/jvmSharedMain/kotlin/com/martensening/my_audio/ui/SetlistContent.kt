@@ -127,7 +127,8 @@ fun SetlistContent(
 
     val landscape = LocalWindowInfo.current.containerSize.let { it.width > it.height }
     val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-    val canPlay = project != null && !songState.preparingTransport && !(song?.transportBusy ?: true) &&
+    val canPlay = project != null && !songState.preparingTransport && !songState.finishingTransport &&
+        !(song?.transportBusy ?: true) &&
         (songState.mode == TransportMode.Idle || playing || state.notesRunning)
     val transport = @Composable { vertical: Boolean, topBarHeight: Dp ->
         TransportPanel(vertical) {

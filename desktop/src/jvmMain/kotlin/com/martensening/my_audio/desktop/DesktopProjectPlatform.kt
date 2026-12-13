@@ -2,6 +2,7 @@ package com.martensening.my_audio.desktop
 
 import com.martensening.my_audio.audio.InputChannel
 import com.martensening.my_audio.audio.TransportRoute
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectLibrary
 import com.martensening.my_audio.data.ProjectRepository
 import com.martensening.my_audio.ui.ProjectPlatform
@@ -44,6 +45,7 @@ class DesktopProjectPlatform(
 ) : ProjectPlatform {
     override val cacheDir = File(root, "cache").apply { mkdirs() }
     override val effectLibrary = EffectLibrary.forRoot(root)
+    override val chainPresets = ChainPresetLibrary.forRoot(root)
 
     override fun route(): TransportRoute = devices.route()
 

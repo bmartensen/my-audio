@@ -1,6 +1,6 @@
 # Product requirements
 
-Agreed behavior of My Audio as of 0.11 (on `develop`, not yet released); open work is tracked in [issues](https://github.com/bmartensen/my-audio/issues). Proposals below are not commitments.
+Agreed behavior of My Audio as of 0.13; open work is tracked in [issues](https://github.com/bmartensen/my-audio/issues). Proposals below are not commitments.
 
 ## Purpose, identity and platforms
 
@@ -53,9 +53,9 @@ Import MP3, Ogg Vorbis/Opus and WAV as a new track at frame zero. Convert to 48 
 
 Share offers: the audible stereo mix as Ogg/Opus at 48 kHz; the same mix as MP3 (directly below, LAME VBR quality 2 at about 190 kbit/s, joint stereo, with a LAME/Xing tag for the exact length, no ID3 tag); all individual tracks (including muted tracks) as aligned cleaned mono/stereo WAVs in a ZIP, with no creative effects/gain/pan; or a complete project ZIP backup. Android opens the share sheet, Windows a save dialog. File extensions are retained or added when omitted.
 
-Home imports ZIPs as new projects. With project.json, validate and restore a backup. Without it, each supported audio entry becomes a track at frame zero. Ignore unrelated entries and platform metadata; reject unreadable audio without leaving a partial project. Project name is the ZIP basename. Track names omit a leading one/two-digit number, and ordering follows that number then name. Audio in subdirectories is supported. Never use archive entry paths as destination paths. [Data format](data-format.md) specifies persistence and compatibility.
+Home imports ZIPs as new projects. With project.json, validate and restore a backup. Without it, each supported audio entry becomes a track at frame zero. Ignore unrelated entries and platform metadata; reject unreadable audio without leaving a partial project. Project name is the ZIP basename. Track names omit a leading one/two-digit number, and ordering follows that number then name; with two or more audio files (also loose files dropped on Windows), any shared beginning cut at a separator (space, `-`, `_`, `(`) — together with leftover edge separators and a matching closing `)` — is removed unless a name would become empty. Audio in subdirectories is supported. Never use archive entry paths as destination paths. [Data format](data-format.md) specifies persistence and compatibility.
 
-Android's cloud backup and device-to-device transfer include projects and the effect library (and the tone library from 0.10.x), so they move to a new phone; calibration, device selection and the buffer setting stay on the device.
+Android's cloud backup and device-to-device transfer include projects, setlists, the effect library, the tone library and saved effect chain presets, so they move to a new phone; calibration, device selection and the buffer setting stay on the device.
 
 **Export for SoundCraft.** The last share option writes the project as a session for [SoundCraft](https://github.com/storytold/soundcraft), so it can be rearranged and finished there: one ZIP holding a folder with `<project>.scraft` and `Audio Files/`, opened in SoundCraft after unzipping. Android shares it, Windows saves it.
 - Every recorded track becomes an audio track (mono or stereo) with one clip at its real song position: latency compensated, cleanup applied, count-in removed, so it can be moved and trimmed directly. Name, volume, pan, mute and solo carry over; the volume envelope becomes volume automation. The empty record track is left out.
@@ -98,6 +98,15 @@ remain searchable. Row separators and hover/press areas share the same full widt
 Library effects can be auditioned before selection. Tapping an entry unfolds its full description and parameters, one entry at a time, starting from the defaults; ▶ plays with the current values and changes are heard in the running loop. Values are discarded when the entry folds, so they never change the library selection or projects. Expanded track/master slots offer looping playback through the complete chain and A/B with/without that slot. Use roughly six seconds from the track or pre-master mix, starting at the playback position. Empty projects/library use the credited 7.2 s CC0 “Short Jazzy Tune No.1” clip by painted-panda (48 kHz PCM16 stereo, about −18.2 LUFS, peak −1.4 dBFS).
 
 Parameter changes rerender after roughly 150 ms idle, preserving playback position; level matching applies. The preview plays on the output selected in the settings (Android: preferred AudioTrack device; Windows: the Java Sound mixer with the device's name). Clip preview and Live stop when the app goes to the background. Preview does not commit project changes. The native offline path includes reverb tails, and a separate player loops the result. Live input monitoring is described under the record track and live effects.
+
+## Effect chain presets
+
+Implemented in 0.13.0 (milestone [0.13.x](https://github.com/bmartensen/my-audio/milestone/4), [#78](https://github.com/bmartensen/my-audio/issues/78), [#77](https://github.com/bmartensen/my-audio/issues/77)); see [decisions](decisions.md) (2026-12-13).
+
+- **Scope and shared list:** a preset stores only an ordered effect chain (up to six slots with their parameters and bypass state) — never input cleanup, normalization, volume or pan. Tracks, the empty record track and the master share one list of presets. The app ships no built-in chain presets; the list holds only chains the user saved.
+- **Saving and loading in track/master dialogs:** in both the track and master dialogs, a non-empty chain can be saved as a named preset (saving under an existing name asks before overwriting), and any saved preset can be loaded into the chain. Loading replaces the current draft chain; Cancel discards it and Done applies it as one undo step. Presets are copied by value, so later edits to a track or preset never change each other.
+- **Library management and audition:** the effect library adds a section for saved chain presets showing each preset's name and slot summary. Expanding a preset lets it be auditioned with the clip preview and Live (like single effects and tones), renamed and removed after confirmation. Chains are not edited in place in the library; to adjust a preset, load it in a track or master dialog and save under the same name.
+- **Independence and storage:** presets stay usable even when individual effects are deselected in the library; slots whose NAM profile or IR was removed from the tone library stay visible and silent with the “Tone missing” hint. Presets live locally next to `library.json` on Android and Windows and travel with Android cloud backup and device transfer. Standalone export/import of individual presets is not included.
 
 ## Record track and live effects
 
@@ -165,4 +174,4 @@ A right-click on a track card, the record track or the master card opens its opt
 
 ## Explicit scope boundaries and open decisions
 
-No audio transfer to setlist participants, no editing or control by participants, no shared notes on Windows, no practice loop (the start marker covers repeating a passage), punch-in that replaces part of a take, loop recording, stereo microphone recording, take lists, cloud storage, markers beyond the start marker, dragging tracks, plugin hosting (VST3/CLAP), the TONE3000 API or reverb sends are agreed. Track fades use envelopes instead of a dedicated trim tool. Distribution: GitHub releases (APK, unsigned MSI) and, for Windows, the Microsoft Store as a Microsoft-signed MSIX. Minimum Android version and future platform expansion remain open decisions.
+No audio transfer to setlist participants, no editing or control by participants, no shared notes on Windows, no built-in effect chain presets or standalone preset export/import, no practice loop (the start marker covers repeating a passage), punch-in that replaces part of a take, loop recording, stereo microphone recording, take lists, cloud storage, markers beyond the start marker, dragging tracks, plugin hosting (VST3/CLAP), the TONE3000 API or reverb sends are agreed. Track fades use envelopes instead of a dedicated trim tool. Distribution: GitHub releases (APK, unsigned MSI) and, for Windows, the Microsoft Store as a Microsoft-signed MSIX. Minimum Android version and future platform expansion remain open decisions.

@@ -54,6 +54,50 @@ object ProjectArchive {
         return (TRACK_NUMBER.find(base)?.groupValues?.get(2)?.trim() ?: base).ifEmpty { null }
     }
 
+    /**
+     * Track names for a whole set of imported audio entries. With two or more entries, removes a
+     * shared beginning cut at a separator (space, `-`, `_`, `(`), trims leftover edge separators and
+     * drops a closing `)` whose `(` belonged to the shared beginning, unless any name would end up
+     * empty.
+     */
+    fun trackNames(entryNames: List<String>): List<String?> {
+        val full = entryNames.map(::trackName)
+        if (full.size < 2 || full.any { it == null }) return full
+        val names = full.filterNotNull()
+        val first = names.first()
+        var common = first.length
+        for (other in names.drop(1)) {
+            common = minOf(common, other.length)
+            var i = 0
+            while (i < common && first[i] == other[i]) i++
+            common = i
+        }
+        if (common == 0) return full
+        var cut = common
+        while (cut > 0) {
+            val endsWithSeparator = first[cut - 1] in NAME_SEPARATORS
+            val followedBySeparator = names.all { cut == it.length || it[cut] in NAME_SEPARATORS }
+            if (endsWithSeparator || followedBySeparator) break
+            cut--
+        }
+        if (cut == 0) return full
+        val prefix = first.substring(0, cut)
+        val openParens = (prefix.count { it == '(' } - prefix.count { it == ')' }).coerceAtLeast(0)
+        val shortened = names.map { name ->
+            var rest = name.substring(cut).trim { it in EDGE_SEPARATORS }
+            var unclosed = openParens
+            while (unclosed > 0 && rest.endsWith(')') && rest.count { it == ')' } > rest.count { it == '(' }) {
+                rest = rest.dropLast(1).trim { it in EDGE_SEPARATORS }
+                unclosed--
+            }
+            rest
+        }
+        return if (shortened.all { it.isNotEmpty() }) shortened else full
+    }
+
+    private val NAME_SEPARATORS = setOf(' ', '-', '_', '(')
+    private val EDGE_SEPARATORS = setOf(' ', '-', '_')
+
     private fun trackNumber(entryName: String) = TRACK_NUMBER.find(baseName(entryName).trim())?.groupValues?.get(1)?.toInt()
 
     private fun baseName(entryName: String) = entryName.substringAfterLast('/').substringBeforeLast('.')

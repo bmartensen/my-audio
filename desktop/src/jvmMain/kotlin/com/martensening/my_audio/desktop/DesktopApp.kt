@@ -122,6 +122,7 @@ fun DesktopApp(window: Frame, version: String, aboutOpen: MutableState<Boolean>)
         Screen.Library -> LibraryContent(
             library = platform.effectLibrary,
             onBack = { screen = Screen.Home },
+            chainPresets = platform.chainPresets,
             onImportTones = { report ->
                 val file = chooseFile(window, TONE_PATTERN) { name ->
                     name.substringAfterLast('.', "").lowercase() in setOf("nam", "wav", "zip")

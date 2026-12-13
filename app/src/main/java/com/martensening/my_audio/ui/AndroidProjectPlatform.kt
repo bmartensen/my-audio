@@ -16,6 +16,7 @@ import com.martensening.my_audio.audio.NativeAudio
 import com.martensening.my_audio.audio.OggExporter
 import com.martensening.my_audio.audio.TransportRoute
 import com.martensening.my_audio.audio.TunerCapture
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectLibrary
 import com.martensening.my_audio.data.ProjectRepository
 import com.martensening.my_audio.data.get
@@ -51,6 +52,7 @@ class AndroidProjectPlatform(private val application: Application) : ProjectPlat
 
     override val repository = ProjectRepository.get(application)
     override val effectLibrary = EffectLibrary.forRoot(application.filesDir)
+    override val chainPresets = ChainPresetLibrary.forRoot(application.filesDir)
     override val cacheDir: File get() = application.cacheDir
 
     override fun route(): TransportRoute = devices.route()

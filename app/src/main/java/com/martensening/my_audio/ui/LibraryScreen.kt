@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectLibrary
 import com.martensening.my_audio.data.ToneImportResult
 import com.martensening.my_audio.data.ToneLibrary
@@ -28,6 +29,7 @@ fun LibraryScreen(onBack: () -> Unit) {
     val root = context.applicationContext.filesDir
     val library = remember { EffectLibrary.forRoot(root) }
     val tones = remember { ToneLibrary.forRoot(root) }
+    val chainPresets = remember { ChainPresetLibrary.forRoot(root) }
     val scope = rememberCoroutineScope()
     var onResult by remember { mutableStateOf<((ToneImportResult?) -> Unit)?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -48,6 +50,7 @@ fun LibraryScreen(onBack: () -> Unit) {
         library = library,
         onBack = onBack,
         tones = tones,
+        chainPresets = chainPresets,
         onImportTones = { report ->
             onResult = report
             // .nam has no registered MIME type, so every file is offered; the import checks the content.

@@ -85,6 +85,8 @@ data class ProjectUiState(
     /** True while the shared audio file is being rendered and encoded. */
     val exporting: Boolean = false,
     val preparingTransport: Boolean = false,
+    /** True while a stopped take is being saved and the mix rendered again. */
+    val finishingTransport: Boolean = false,
     /** Remaining silent pre-roll before a take starts; null when no countdown runs. */
     val preRollMillis: Long? = null,
     /** True while an MP3/Ogg file is being converted into a new track. */
@@ -113,6 +115,9 @@ data class ProjectUiState(
 class ProjectSession(private val platform: ProjectPlatform, val projectId: Long) {
     /** The device's effect selection, offered by "Add effect" in the track and master dialogs. */
     val effectLibrary get() = platform.effectLibrary
+
+    /** The device's saved effect chain presets, offered in the track and master dialogs. */
+    val chainPresets get() = platform.chainPresets
 
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var stopRequested = false
@@ -147,6 +152,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     // Transport changes suspend; these main-thread flags ignore taps while one is in progress.
     private var starting = false
     private var stopping = false
+    /** Record was tapped while the previous take was still being saved and rendered; start right after. */
+    private var queuedRecord = false
 
     /**
      * Set while the project plays as a song of a setlist: the setlist to return to from the notification, and what
@@ -366,6 +373,15 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     private fun startTake() {
+        if (stopping) {
+            val state = _state.value
+            if (state.mode == TransportMode.Idle && !queuedRecord &&
+                !state.tunerOpen && !state.tunerBusy && !state.importing && !state.exporting) {
+                queuedRecord = true
+                _state.update { it.copy(preparingTransport = true) }
+            }
+            return
+        }
         startTransport(recording = true) {
             // A take started right after creation may arrive before the initial load finished.
             val project = awaitProject() ?: return@startTransport
@@ -629,6 +645,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     /** Stops playback or saves a running take from the UI, notification or audio-focus callback. */
     fun stopTransportAsync(reason: StopReason = StopReason.Requested) {
         stopRequested = true
+        queuedRecord = false
         if (_state.value.mode == TransportMode.Playing || _state.value.mode == TransportMode.Recording) {
             viewModelScope.launch { stopTransport(reason) }
         }
@@ -663,6 +680,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
      */
     fun stopNow(reason: StopReason = StopReason.Requested) {
         stopRequested = true
+        queuedRecord = false
         monitor?.cancel()
         val mode = _state.value.mode
         val report = NativeAudio.transportReport()
@@ -682,6 +700,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     fun close() {
+        queuedRecord = false
         closeTuner()
         viewModelScope.cancel()
         clearHistory()
@@ -695,6 +714,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     fun leave(onLeft: () -> Unit, closing: Boolean = true) {
         closeTuner()
         stopRequested = true
+        queuedRecord = false
         viewModelScope.launch {
             tunerJob?.join()
             while (starting || stopping) delay(20)
@@ -740,6 +760,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         if (finishingPreview) return
         finishingPreview = true
         stopRequested = true
+        queuedRecord = false
         viewModelScope.launch {
             while (starting || stopping) delay(20)
             stopTransport()
@@ -920,6 +941,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         val mode = _state.value.mode
         if (stopping || (mode != TransportMode.Playing && mode != TransportMode.Recording)) return
         stopping = true
+        _state.update { it.copy(finishingTransport = true) }
+        var startNextTake = false
         try {
             monitor?.cancel()
             monitor = null
@@ -954,10 +977,14 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             }
         } finally {
             stopping = false
+            startNextTake = queuedRecord
+            queuedRecord = false
             platform.stopRouting()
             platform.endTransport()
+            _state.update { it.copy(finishingTransport = false, preparingTransport = starting) }
         }
         onStopped?.invoke(reason)
+        if (startNextTake) startTake()
     }
 
     /** Turns a finished recording into a track, or discards it when it is too short to be useful. */

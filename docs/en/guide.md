@@ -126,6 +126,7 @@ A long press on a track opens its settings in signal order. The **pencil** renam
 
 **Effects** – up to six, processed top to bottom:
 - **Add effect** offers the effects selected in the [library](#effect-library).
+- **Save preset** stores the current chain under a name, **Load preset** applies a saved chain to any track or the master.
 - **Handle on the left** (two lines): drag to reorder.
 - **Tick:** disables the effect without losing its settings.
 - **Trash:** removes the effect.
@@ -296,6 +297,7 @@ The library contains **EQ (My Audio)**, **Reverb (My Audio)**, your imported amp
 - **Search** by name or description, **filter** by **All**, **Selected** or category.
 - Tap an **effect** to expand it with description and controls. **▶** auditions it right away. When expanded, it offers **Listen** and **Live** with **With / Without**.
 - The **tick** selects an effect for **Add effect** in the tracks.
+- **Effect chains** lists your saved presets. Tap a chain to **Listen**, try **Live**, **Rename** or **Delete** it.
 
 ## Amp models and cabinets
 

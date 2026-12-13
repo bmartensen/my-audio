@@ -2,12 +2,16 @@ package com.martensening.my_audio.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -15,11 +19,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,10 +41,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.martensening.my_audio.audio.AirwindowsCatalog
 import com.martensening.my_audio.data.ChainEffect
+import com.martensening.my_audio.data.ChainPreset
+import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectLibrary
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.data.EqEffect
@@ -48,6 +58,7 @@ import com.martensening.my_audio.data.Tone
 import com.martensening.my_audio.data.ToneKind
 import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.resources.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -118,6 +129,10 @@ private fun ChainEffect.summary(): String = when (this) {
     is ChainEffect.Unknown -> stringResource(Res.string.effect_requires_newer)
 }
 
+/** One-line summary of the slots in a saved effect chain, in signal order. */
+@Composable
+fun chainSummary(chain: List<EffectSlot>): String = chain.map { it.effect.displayName() }.joinToString(" · ")
+
 private class KeyedSlot(val key: Int, val slot: EffectSlot)
 
 /**
@@ -125,6 +140,7 @@ private class KeyedSlot(val key: Int, val slot: EffectSlot)
  * inserts, each with a drag handle on the left, a check box on the right that bypasses it without
  * losing its settings, and its controls folded out by a tap (one at a time). Reports every change.
  * With an [audition], a folded-out effect can be heard in the chain and compared with and without it.
+ * With [presets], saved chains can be loaded (replacing the draft) and non-empty chains saved.
  */
 @Composable
 fun EffectChainEditor(
@@ -133,7 +149,8 @@ fun EffectChainEditor(
     choices: List<EffectChoice>,
     audition: EffectAudition? = null,
     /** Offers Live (microphone through the chain); a track's chain, never the master's. */
-    live: Boolean = false
+    live: Boolean = false,
+    presets: ChainPresetLibrary? = null
 ) {
     var nextKey by remember { mutableIntStateOf(chain.size) }
     val slots = remember { chain.mapIndexed { index, slot -> KeyedSlot(index, slot) }.toMutableStateList() }
@@ -141,6 +158,10 @@ fun EffectChainEditor(
     var dragging by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<Int, Int>() }
+    val presetList by remember(presets) { presets?.presets ?: MutableStateFlow(emptyList()) }.collectAsState()
+    var lastPresetName by remember { mutableStateOf("") }
+    var saveDialogOpen by remember { mutableStateOf(false) }
+    var overwriteName by remember { mutableStateOf<String?>(null) }
     // A: the chain with this slot switched on (also if its box is off); B: the chain without it.
     fun auditionWith(key: Int) = slots.map { if (it.key == key) it.slot.copy(enabled = true) else it.slot }
     fun auditionWithout(key: Int) = slots.filter { it.key != key }.map { it.slot }
@@ -248,7 +269,146 @@ fun EffectChainEditor(
             expanded = key
             publish()
         }
+        if (presets != null && (presetList.isNotEmpty() || slots.isNotEmpty())) {
+            ChainPresetRow(
+                presets = presetList,
+                canSave = slots.isNotEmpty(),
+                onLoad = { preset ->
+                    audition?.stop()
+                    expanded = null
+                    slots.clear()
+                    preset.chain.take(EffectSlot.MAX_PER_CHAIN).forEach { slot ->
+                        slots.add(KeyedSlot(nextKey++, slot))
+                    }
+                    lastPresetName = preset.name
+                    publish()
+                },
+                onSave = { saveDialogOpen = true }
+            )
+        }
     }
+    if (saveDialogOpen && presets != null) {
+        SaveChainPresetDialog(
+            initialName = lastPresetName,
+            onSave = { name ->
+                saveDialogOpen = false
+                val trimmed = name.trim()
+                if (presets.find(trimmed) != null) {
+                    overwriteName = trimmed
+                } else {
+                    presets.save(trimmed, slots.map { it.slot })
+                    lastPresetName = trimmed
+                }
+            },
+            onDismiss = { saveDialogOpen = false }
+        )
+    }
+    overwriteName?.let { name ->
+        if (presets == null) {
+            overwriteName = null
+        } else {
+            val existing = presets.find(name)?.name ?: name
+            AlertDialog(
+                onDismissRequest = { overwriteName = null },
+                title = { Text(stringResource(Res.string.chain_preset_overwrite_question)) },
+                text = { Text(formatResource(Res.string.chain_preset_overwrite_info, existing)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        presets.save(name, slots.map { it.slot })
+                        lastPresetName = name
+                        overwriteName = null
+                    }) { Text(stringResource(Res.string.action_overwrite)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { overwriteName = null }) { Text(stringResource(Res.string.action_cancel)) }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChainPresetRow(
+    presets: List<ChainPreset>,
+    canSave: Boolean,
+    onLoad: (ChainPreset) -> Unit,
+    onSave: () -> Unit
+) {
+    var loadOpen by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+    ) {
+        if (presets.isNotEmpty()) {
+            Box {
+                TextButton(onClick = { loadOpen = true }) {
+                    Text(stringResource(Res.string.chain_preset_load))
+                    Icon(painterResource(Res.drawable.ic_arrow_drop_down), contentDescription = null)
+                }
+                DropdownMenu(expanded = loadOpen, onDismissRequest = { loadOpen = false }) {
+                    presets.forEach { preset ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(preset.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        chainSummary(preset.chain),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            onClick = {
+                                loadOpen = false
+                                onLoad(preset)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        if (canSave) {
+            TextButton(onClick = onSave) {
+                Text(stringResource(Res.string.chain_preset_save))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaveChainPresetDialog(
+    initialName: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    val valid = name.trim().isNotEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.chain_preset_save_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(Res.string.chain_preset_name)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onSave(name) }),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name) }, enabled = valid) {
+                Text(stringResource(Res.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+        }
+    )
 }
 
 /** One effect row: handle, name with its state, fold indicator and bypass check box. */

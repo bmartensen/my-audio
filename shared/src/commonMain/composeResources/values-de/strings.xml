@@ -383,4 +383,17 @@
     <string name="track_latency">Latenz</string>
     <string name="track_offset">Versatz</string>
     <string name="track_latency_adopt">Einmessung übernehmen (%1$s)</string>
+    <string name="chain_preset_load">Vorlage laden</string>
+    <string name="chain_preset_save">Vorlage speichern</string>
+    <string name="chain_preset_save_title">Vorlage speichern</string>
+    <string name="chain_preset_name">Name</string>
+    <string name="chain_preset_overwrite_question">Vorlage überschreiben?</string>
+    <string name="chain_preset_overwrite_info">„%1$s“ wird ersetzt.</string>
+    <string name="action_overwrite">Überschreiben</string>
+    <string name="library_section_chains">Effektketten</string>
+    <string name="action_rename">Umbenennen</string>
+    <string name="chain_preset_rename_title">Vorlage umbenennen</string>
+    <string name="chain_preset_name_exists">Name bereits vergeben</string>
+    <string name="chain_preset_delete_question">Vorlage löschen?</string>
+    <string name="chain_preset_delete_info">„%1$s“ wird gelöscht. Projekte behalten ihre Effekte.</string>
 </resources>

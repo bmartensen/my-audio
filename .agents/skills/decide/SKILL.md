@@ -1,9 +1,9 @@
 ---
-name: grill-me
-description: Interview the user to settle decisions on a named question. Use when the user invokes /grill-me or $grill-me with a topic (e.g. "$grill-me how should sync work") or asks to be grilled or interviewed about a decision. Builds an informed overview from AGENTS_GUIDE.md, PROJECT_GUIDE.md, the local wiki, the code and, where useful, comparable products; then asks focused decision questions as radio or checkbox lists with the recommended option first, marked with a localized " (recommended)" label, records agreed decisions in the wiki and opens GitHub issues for the resulting work.
+name: decide
+description: Interview the user to settle decisions on a named question. Use when the user invokes /decide or $decide with a topic (e.g. "$decide how should sync work") or asks to be interviewed to settle a decision. Builds an informed overview from AGENTS_GUIDE.md, PROJECT_GUIDE.md, the local wiki, the code and, where useful, comparable products; then asks focused decision questions as radio or checkbox lists with the recommended option first, marked with a localized " (recommended)" label, records agreed decisions in the wiki and opens GitHub issues for the resulting work.
 ---
 
-# Grill Me
+# Decide
 
 The argument names the question. If none is given, ask for it in one sentence and wait. Answer in the user's language. Record repository outcomes in English.
 
