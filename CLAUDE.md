@@ -1,7 +1,7 @@
 # Repository context
 
-@AGENTS_GUIDE.md
+@AGENTS.md
 
 @PROJECT_GUIDE.md
 
-Read `AGENTS_GUIDE.md` and then `PROJECT_GUIDE.md` in full if this client does not expand the imports; keep rules there, not here. Canonical workflows live in `.agents/skills/`; `.claude/skills/` only delegates to them. Start project orientation at `.wiki/README.md`.
+Read `AGENTS.md` and `PROJECT_GUIDE.md` in full if this client does not expand imports; keep project rules in `PROJECT_GUIDE.md`. Canonical skills live in `.agents/skills/` (`.claude/skills/` delegates to them). Start project orientation at `.wiki/README.md`.

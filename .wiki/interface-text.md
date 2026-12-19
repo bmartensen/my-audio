@@ -2,8 +2,9 @@
 
 The interface stays clean, elegant and sparse: a label says what a control does, nothing more. Details live in the
 user guide, and only when they really matter. These rules apply to every label, menu entry, subtitle, dialog and hint,
-in every interface language alike. This page belongs to the [harness](../.agents/harness.md); a project without a user
-interface can ignore it.
+in every interface language alike. This page is the optional `interface-text` module of the
+[harness](../.agents/harness.md); enable it in `PROJECT_GUIDE.md` when the project maintains a multi-language or
+menu-driven UI.
 
 ## Checklist
 

@@ -48,7 +48,7 @@ An explicit SDK path conflicting with `local.properties` fails with instructions
 
 Manual fallback: install [Temurin 21](https://adoptium.net/temurin/releases/?version=21), [Android command-line tools](https://developer.android.com/studio#command-tools) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/), select the C++ workload, and rerun `-Check`.
 
-## Build and test
+## Checks
 
 ```powershell
 .\setup.ps1 -Target All
@@ -209,9 +209,21 @@ Before a submission, run the Windows App Certification Kit in an elevated PowerS
 & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath .work\MyAudio-<version>-local.msix -reportoutputpath .work\wack-<version>.xml
 ```
 
-## Publishing a version
+## Release
 
-The release itself follows [branches and releases](repository-rules.md#branches-and-releases). Building the candidate, the runtime source, the GitHub release, the download links on Pages and the Microsoft Store submission are in [publishing a version](site-publication.md#publishing-a-version); the Store fields are in [Microsoft Store](microsoft-store.md).
+Steps run on `develop` by `release` before opening `Release <version>` (builds and audits — no external uploads):
+
+1. Raise `versionName` and `versionCode` in `gradle.properties`, update `CHANGELOG.md`, [current work](current-work.md) and the *What's new* entries in [Microsoft Store](microsoft-store.md).
+2. Run the build, tests and publication audit (`tools/prepare_public_repo.py` plus [publication checks](publication-checks.md)) as detailed in [publishing a version](site-publication.md#publishing-a-version).
+3. Cut `Release <version>` (`develop` → `main`), tag `v<version>` on the merge commit, and sync back into `develop`.
+
+## Publish
+
+Targets distributed from an already-tagged `v<version>` by `publish` (detailed commands and checks in [publishing a version](site-publication.md#publishing-a-version)):
+
+- **`github`** (automated): build signed Android APK, Windows MSI/MSIX and checksums from the tagged commit, verify the matching Temurin full source archive, and publish via `tools/publish_github_release.ps1`.
+- **`pages`** (PR `Follow-up <version>`): update download links and guide screenshots in `docs/` on `develop`, then merge a `Follow-up <version>` pull request into `main` once the GitHub release assets are live.
+- **`microsoft-store`** (manual checklist): run WACK on the local signed MSIX, then submit the Store MSIX (`build.ps1 -Target WindowsStore`) in Partner Center with the texts in [Microsoft Store](microsoft-store.md).
 
 ### Publication audit
 

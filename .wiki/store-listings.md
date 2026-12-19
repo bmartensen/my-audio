@@ -1,6 +1,6 @@
 # Store listings
 
-How a project keeps its store listings in the wiki, so every submission is reproducible and the listing never drifts from the released product. This page belongs to the [harness](../.agents/harness.md); a project without store listings can ignore it. The starters `microsoft-store.md` and `google-play.md` come from the harness skeleton; delete the ones the project does not use.
+How a project keeps its store listings in the wiki, so every submission is reproducible and the listing never drifts from the released product. This page is the optional `store-listings` module of the [harness](../.agents/harness.md); enable it in `PROJECT_GUIDE.md` when the project publishes to app stores. Optional starters (`microsoft-store.md`, `google-play.md`) live in `skeleton-modules/store-listings/.wiki/` in the harness repository.
 
 ## One page per store
 
