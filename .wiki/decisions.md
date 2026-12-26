@@ -2,6 +2,10 @@
 
 Newest dated group first. Entries describe choices that currently govern the project; detailed behavior belongs in requirements and topic pages.
 
+## 2026-12-26
+
+- **Bottom-centered Record on Windows Home (0.13.2):** desktop windows are landscape by default and tall enough (minimum height 640 dp) that moving the Home Record button into a right-side rail gains no needed vertical space while pushing the button away from the centered project cards on wide windows. Windows Home therefore keeps Record centered at the bottom; projects and setlists keep their right-side transport column in landscape, and Android Home keeps its landscape rail for short phone heights.
+
 ## 2026-12-13
 
 - **Seamless Live audition switching and serialized preview teardown (0.13.1):** switching Live audition from one effect to another in the effect library keeps the open full-duplex stream running and swaps only the lock-free monitor chain (with its 20 ms crossfade) instead of closing and reopening the stream or repeating the speaker/Bluetooth warning. All Live start, stop and chain updates converge through one serialized desired-state controller so rapid taps never reorder teardown or leave an Oboe/miniaudio stream open, and clip preview (`LoopPlayer`) waits for any previous output to close and closes completely before Live opens a stream ([#81](https://github.com/bmartensen/my-audio/issues/81)).

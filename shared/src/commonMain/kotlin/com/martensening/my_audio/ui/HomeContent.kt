@@ -60,8 +60,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The start page, shared by Android and desktop: project and setlist cards with rename/delete, newest first, and a
  * "New" action below them that offers a project, a setlist or joining one; import and settings at the top, the big
- * Record button (quick start: new project and take at once) at the bottom, or in a right-side rail in landscape.
- * The platform supplies data and actions.
+ * Record button (quick start: new project and take at once) at the bottom, or in a right-side rail in landscape when
+ * [landscapeRail] is enabled (Android). The platform supplies data and actions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +88,8 @@ fun HomeContent(
     onDeleteSetlist: (Setlist) -> Unit,
     /** Null where setlists cannot be joined (Windows). */
     onJoinSetlist: (() -> Unit)? = null,
+    /** Moves Record into a right-side rail in landscape (phone); desktop keeps it centred at the bottom. */
+    landscapeRail: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     // Keys "p<id>" for projects and "s<id>" for setlists.
@@ -95,7 +97,7 @@ fun HomeContent(
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingNew by rememberSaveable { mutableStateOf(false) }
     val onNew = { choosingNew = true }
-    val landscape = LocalWindowInfo.current.containerSize.let { it.width > it.height }
+    val rightRail = landscapeRail && LocalWindowInfo.current.containerSize.let { it.width > it.height }
     val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
     Scaffold(
@@ -128,7 +130,7 @@ fun HomeContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (!landscape) Box(
+            if (!rightRail) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
@@ -178,7 +180,7 @@ fun HomeContent(
                     }
                 }
             }
-            if (landscape) {
+            if (rightRail) {
                 TransportPanel(vertical = true) {
                     LandscapeTransportRail(
                         topBarHeight = (innerPadding.calculateTopPadding() - safeTop).coerceAtLeast(0.dp)

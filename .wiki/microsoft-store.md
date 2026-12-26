@@ -63,7 +63,10 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Alles bleibt auf deinem Rechner. Du brauchst kein Konto und keine Internetverbindung. My Audio gibt es auch für Android, und Projekte lassen sich zwischen beiden austauschen. My Audio ist Open Source unter der MIT-Lizenz.
 
-**What's new in this version:** leave empty for the first submission. Later only the few relevant changes since the previous Store version, as short phrases (e.g. "MP3 export in addition to OGG"), not the full changelog; see [interface text](interface-text.md).
+**What's new in this version (0.13.2):**
+
+- Nahtloser Wechsel beim Live-Probehören in der Effektbibliothek
+- Aufnahmeknopf in der Projektliste bleibt unten mittig
 
 **Product features:**
 
@@ -119,7 +122,10 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Everything stays on your computer. No account and no internet connection needed. My Audio is also available for Android, and projects move between both. My Audio is open source under the MIT license.
 
-**What's new in this version:** leave empty for the first submission. Later only the few relevant changes since the previous Store version, as short phrases (e.g. "MP3 export in addition to OGG"), not the full changelog; see [interface text](interface-text.md).
+**What's new in this version (0.13.2):**
+
+- Seamless switching during Live audition in the effect library
+- Record button on the home screen stays centered at the bottom
 
 **Product features:**
 

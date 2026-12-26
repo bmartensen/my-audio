@@ -2,9 +2,10 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/README.md).
 
-## 0.13.1
+## 0.13.2
 
 - Switching **Live** audition directly between effects in the library keeps the audio stream open and switches the effect seamlessly; rapid switching between effects, clip preview and **Live** no longer leaves the audio port blocked.
+- Windows: the **Record** button on the home screen stays centered at the bottom.
 
 ## 0.13.0
 
