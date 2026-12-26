@@ -1,19 +1,21 @@
 ---
 name: start
-description: Start a repository work session with a local, wiki-first orientation. Use when the user invokes /start or $start, asks to begin a session, asks the assistant to get oriented before work, or wants a concise overview from AGENTS_GUIDE.md, PROJECT_GUIDE.md, the repository wiki, decisions, open GitHub issues and git status, to plan the session.
+description: Start a repository work session with a compact, delta-focused orientation (or focus on a named #issue or topic). Use when the user invokes /start or $start, asks to begin a session, or wants a concise overview of Git state, recent decisions, open GitHub issues and a suggested next focus.
 ---
 
 # Start
 
-Give the user a short working picture of the repository and its open issues, so the session can be planned. Answer in the user's language.
+Give the user a short overview of what changed and what to focus on next. Optional argument: an issue number (`#42`) or topic to orient on directly. Answer in the user's language.
 
 ## Workflow
 
-1. Read `AGENTS_GUIDE.md` and `PROJECT_GUIDE.md` in full. Their rules override the generic steps below.
-2. Read `.wiki/README.md`, then `.wiki/current-work.md` and the newest group of `.wiki/decisions.md`. Open other wiki pages only when they matter for an obvious next task.
-3. Inspect Git state: `git status --short --branch`, recent commits, and `develop` versus `main` (`git fetch` is fine; `git log --oneline origin/main..origin/develop` shows unreleased work). Work belongs on `develop`; if the checkout is on `main`, say so and offer to switch, but do not switch on your own. Mention uncommitted files briefly; never revert or rewrite them.
-4. List open issues and pull requests with `gh issue list --state open --limit 100 --json number,title,labels,milestone,updatedAt` and `gh pr list --state open`. Group issues by milestone, then by label (`bug` first). Name new or recently updated ones. If `gh` is missing, unauthenticated or offline, say so and continue.
-5. Report concisely: product purpose, current version and state, the harness version from `.agents/harness.md`, rules that matter for this session (commit/push limits, `develop`/`main`, wiki-first), unreleased work on `develop`, the open issues as a short overview with a suggested focus for the session, open questions, and the build/test commands from `.wiki/development.md`.
-6. Stop there unless the user also asked for a concrete task. Do not edit files, build, commit, push or change issues from `start` alone.
+1. **Read context in parallel.** Read `PROJECT_GUIDE.md` (and `AGENTS.md` if not already in context), `.wiki/current-work.md`, the newest dated group of `.wiki/decisions.md`, and `.agents/extensions/start.md` if present. If a focus argument was given, also inspect the wiki pages or files directly relevant to that issue or topic.
+2. **Inspect local Git state.** Run `git status --short --branch`, `git log --oneline -n 5`, and check unreleased work on `develop` vs `main` (`git log --oneline main..develop`, or `origin/main..origin/develop` when fetched). Work belongs on `develop`; if on `main`, say so and offer to switch without switching automatically. Mention uncommitted files briefly; never revert them.
+3. **Check GitHub issues and PRs (when reachable).** Run `gh issue list --state open --limit 100 --json number,title,labels,milestone,updatedAt` and `gh pr list --state open`. Group issues by milestone, then by label (`bug` first), highlighting new or recently updated ones. If `gh` or `git fetch` is missing, unauthenticated, offline or sandbox-blocked, say so in one line and continue with local facts.
+4. **Apply project hook.** If `.agents/extensions/start.md` exists, follow its project-specific checks within these read-only bounds.
+5. **Report deltas, not boilerplate.**
+   - *General start:* branch and dirty state, unreleased commits on `develop`, open PRs and issues, open questions/blockers, and **one concrete suggested focus**. Do not recite static product purpose, standard rules, harness version or build commands unless notable, broken or asked.
+   - *Focused start (`#n` or topic):* current state of that item, relevant constraints/decisions, and a concrete proposed approach.
+6. **Stop.** Do not edit files, build, commit, push or modify issues from `start` alone unless the user also asked for a concrete action.
 
-If the repository has no wiki, use the README, build files, tests and Git history instead. Prefer facts in the repository over remembered conversation context.
+If the repository has no wiki, use `README.md`, build files and Git history instead. Prefer repository facts over remembered conversation context.

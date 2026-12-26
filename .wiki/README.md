@@ -15,10 +15,11 @@ Product knowledge and durable decisions for My Audio. Open work, feature request
 | [Audio import](audio-import.md) | Stereo decoding, measurements and tests |
 | [Pages and releases](site-publication.md) | Site structure, publishing a version, download checks and guide screenshots |
 | [Microsoft Store](microsoft-store.md) | Every Partner Center field, listing texts and images of the Windows app |
-| [Collaboration](collaboration.md) | Conduct, credits, assistants and privacy (harness) |
-| [Repository rules](repository-rules.md) | Branches, releases, issues, changelog and verification (harness) |
-| [Interface text](interface-text.md) | Checklist for labels, menus and dialogs (harness) |
-| [Publication checks](publication-checks.md) | Audit before publishing source (harness) |
-| [Store listings](store-listings.md) | Rules for store pages and their release step (harness) |
+| [Collaboration](collaboration.md) | Conduct, credits, assistants and privacy (harness Core) |
+| [Repository rules](repository-rules.md) | Branches, releases, issues, changelog and verification (harness Core) |
+| [Publication checks](publication-checks.md) | Audit before publishing source (harness Core) |
+| [Interface text](interface-text.md) | Checklist for labels, menus and dialogs (harness module) |
+| [Store listings](store-listings.md) | Rules for store pages and their release step (harness module) |
+| [Signing and devices](signing-and-devices.md) | Release signing and device installation rules (harness module) |
 
-Pages marked (harness) come from the [harness](../.agents/harness.md) and change only through a harness update. Policy: [AGENTS_GUIDE.md](../AGENTS_GUIDE.md) and [PROJECT_GUIDE.md](../PROJECT_GUIDE.md). Shared skills and harness version: [.agents](../.agents/README.md). Version history: [changelog](../CHANGELOG.md). Licenses: [inventory](../licenses/THIRD_PARTY_NOTICES.md).
+Pages marked (harness Core/module) come from the [harness](../.agents/harness.md) and change only through a harness update. Policy: [AGENTS.md](../AGENTS.md) and [PROJECT_GUIDE.md](../PROJECT_GUIDE.md). Shared skills and harness version: [.agents](../.agents/README.md). Version history: [changelog](../CHANGELOG.md). Licenses: [inventory](../licenses/THIRD_PARTY_NOTICES.md).

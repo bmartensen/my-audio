@@ -90,10 +90,11 @@ $($section.Groups[1].Value.Trim())
 SHA-256:
 $($hashes -join "`n")
 
-User guide: $pages/en/guide/ · Anleitung: $pages/de/guide/
+User guide: $pages/en/guide/ $([char]0x00B7) Anleitung: $pages/de/guide/
 "@
     $notesFile = Join-Path $WorkDir "release-notes-$version.md"
-    Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8
+    $notesPath = if ([System.IO.Path]::IsPathRooted($notesFile)) { $notesFile } else { Join-Path $root $notesFile }
+    [System.IO.File]::WriteAllText($notesPath, $notes, [System.Text.UTF8Encoding]::new($false))
 
     Write-Output "Release $tag for $repository ($remoteUrl), commit $localTag"
     $assets | ForEach-Object { Write-Output ("  asset: {0} ({1:N0} bytes)" -f (Split-Path $_ -Leaf), (Get-Item $_).Length) }

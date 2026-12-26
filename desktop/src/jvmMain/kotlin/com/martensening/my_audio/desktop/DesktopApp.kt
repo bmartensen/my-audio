@@ -227,6 +227,7 @@ private fun DesktopHomeScreen(
         onOpenSetlist = { onOpenSetlist(it.id) },
         onRenameSetlist = home::renameSetlist,
         onDeleteSetlist = home::deleteSetlist,
+        landscapeRail = false,
         modifier = Modifier.fillMaxSize().dragAndDropTarget(
             shouldStartDragAndDrop = { it.dragData() is DragData.FilesList },
             target = dropTarget

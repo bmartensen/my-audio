@@ -38,18 +38,20 @@ import com.martensening.my_audio.audio.LoopPlayer
 import com.martensening.my_audio.data.EffectSlot
 import com.martensening.my_audio.platform.Log
 import com.martensening.my_audio.resources.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import org.jetbrains.compose.resources.StringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
 /** What an effect is auditioned with; see [EffectAudition]. */
@@ -76,7 +78,14 @@ object SampleAuditionSource : AuditionSource {
  * without this effect". Changes are rendered again after a short pause and replace the playing
  * loop at the same position. Only one item ([playing]) sounds at a time.
  */
-class EffectAudition(private val scope: CoroutineScope, private val source: AuditionSource) {
+class EffectAudition(
+    private val scope: CoroutineScope,
+    private val source: AuditionSource,
+    private val player: LoopPlayer = LoopPlayer(),
+    private val liveInput: () -> LiveInput? = { LiveInputs.current },
+    private val renderChain: suspend (List<EffectSlot>) -> FloatArray = AudioEngine::previewRender,
+    private val prepareSample: suspend () -> Boolean = SampleClip::prepare
+) {
     /** Key of what is playing (a slot or a library effect), null when silent. */
     var playing by mutableStateOf<Any?>(null)
         private set
@@ -101,12 +110,23 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
     var liveMessage by mutableStateOf<StringResource?>(null)
         private set
 
-    private val player = LoopPlayer()
+    private data class LiveTarget(val key: Any, val chain: List<EffectSlot>, val generation: Long)
+
     private var job: Job? = null
     private var loops: Pair<FloatArray, FloatArray>? = null
-    private var liveJob: Job? = null
+    private var liveUpdateJob: Job? = null
     private var liveChains: Pair<List<EffectSlot>, List<EffectSlot>>? = null
     private var pendingLive: Triple<Any, List<EffectSlot>, List<EffectSlot>>? = null
+    private var liveGeneration = 0L
+
+    // Desired-state live controller: UI methods only update desiredLive; one serialized reconciler converges the stream.
+    private val desiredLock = Any()
+    private var desiredLive: LiveTarget? = null
+    private var liveStreamOpen = false
+    private var reconcileRunning = false
+    private var reconcileDone: CompletableDeferred<Unit> = CompletableDeferred(Unit)
+    private var appliedLiveChain: List<EffectSlot>? = null
+    private var watchdogJob: Job? = null
 
     /** Starts [key] with the chain [with] (A) and [without] (B), or stops it if it plays. */
     fun toggle(key: Any, with: List<EffectSlot>, without: List<EffectSlot>) {
@@ -124,6 +144,7 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
 
     /**
      * Live for [key]: the microphone through [with] (A) or [without] (B) to the output, or off if it runs.
+     * Switching to another [key] while Live is already active keeps the stream open and swaps the chain seamlessly.
      * Warns first where the output would feed back or lag; nothing is recorded.
      */
     fun toggleLive(key: Any, with: List<EffectSlot>, without: List<EffectSlot>) {
@@ -131,8 +152,15 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
             stopLive()
             return
         }
-        val input = LiveInputs.current ?: return
+        val input = liveInput() ?: return
         stopClip()
+        if (live != null) {
+            // Stream is already running (or starting) for another effect: switch chain without closing/reopening streams.
+            pendingWarning = null
+            pendingLive = null
+            startLive(key, with, without)
+            return
+        }
         val warning = input.warning()
         if (warning != null) {
             pendingLive = Triple(key, with, without)
@@ -158,10 +186,12 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
         if (playing == key) render(key, with, without, prepare = false)
         if (live == key) {
             liveChains = with to without
-            liveJob?.cancel()
-            liveJob = liveScope.launch {
+            liveUpdateJob?.cancel()
+            liveUpdateJob = scope.launch {
                 delay(UPDATE_DELAY_MILLIS)
-                liveLock.withLock { if (live == key) AudioEngine.setMonitor(if (bypassed) without else with) }
+                if (live == key) {
+                    setDesiredLive(LiveTarget(key, if (bypassed) without else with, liveGeneration))
+                }
             }
         }
     }
@@ -169,8 +199,13 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
     fun setBypass(value: Boolean) {
         bypassed = value
         loops?.let { player.play(if (value) it.second else it.first) }
-        liveChains?.takeIf { live != null }?.let { (with, without) ->
-            liveScope.launch { liveLock.withLock { AudioEngine.setMonitor(if (value) without else with) } }
+        val activeKey = live
+        if (activeKey != null) {
+            liveUpdateJob?.cancel()
+            liveUpdateJob = null
+            liveChains?.let { (with, without) ->
+                setDesiredLive(LiveTarget(activeKey, if (value) without else with, liveGeneration))
+            }
         }
     }
 
@@ -189,37 +224,194 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
     }
 
     private fun startLive(key: Any, with: List<EffectSlot>, without: List<EffectSlot>) {
-        val input = LiveInputs.current ?: return
+        if (liveInput() == null) return
+        val wasLive = live != null
         live = key
         bypassed = false
         liveChains = with to without
         liveMessage = null
-        source.onStart()
-        liveJob?.cancel()
-        // Not the screen's scope: a dialog closing mid-start must still be able to stop the streams.
-        liveScope.launch {
+        if (!wasLive) source.onStart()
+        liveUpdateJob?.cancel()
+        liveUpdateJob = null
+        liveGeneration++
+        setDesiredLive(LiveTarget(key, with, liveGeneration))
+    }
+
+    private fun stopLive() {
+        pendingWarning = null
+        pendingLive = null
+        liveUpdateJob?.cancel()
+        liveUpdateJob = null
+        if (live != null) {
+            live = null
+            liveChains = null
+            liveGeneration++
+        }
+        setDesiredLive(null)
+    }
+
+    private fun setDesiredLive(target: LiveTarget?) {
+        val launch = synchronized(desiredLock) {
+            desiredLive = target
+            val workNeeded = target != null || liveStreamOpen
+            if (reconcileRunning || !workNeeded) {
+                false
+            } else {
+                reconcileRunning = true
+                reconcileDone = CompletableDeferred()
+                true
+            }
+        }
+        // Not the screen's scope: a dialog closing mid-start must still finish closing the streams.
+        if (launch) liveScope.launch { reconcileLive() }
+    }
+
+    /** Waits until any in-flight live teardown has closed the native streams before clip playback opens its output. */
+    private suspend fun awaitLiveStopped() {
+        while (true) {
+            val pending = synchronized(desiredLock) {
+                if (desiredLive != null) return
+                if (reconcileRunning) reconcileDone else null
+            } ?: return
+            pending.await()
+        }
+    }
+
+    private suspend fun reconcileLive() {
+        val input = liveInput()
+        try {
             liveLock.withLock {
-                if (live != key) return@withLock
-                AudioEngine.setMonitor(with)
-                val result = input.start()
-                if (result != LiveStart.Started && live == key) {
-                    live = null
-                    liveChains = null
-                    AudioEngine.setMonitor(null)
-                    liveMessage = if (result == LiveStart.NoPermission) Res.string.live_no_permission else Res.string.live_failed
+                while (true) {
+                    val target = synchronized(desiredLock) { desiredLive }
+                    if (target == null) {
+                        if (liveStreamOpen) {
+                            watchdogJob?.cancel()
+                            watchdogJob = null
+                            input?.stop()
+                            appliedLiveChain = null
+                            synchronized(desiredLock) { liveStreamOpen = false }
+                        }
+                    } else if (input == null) {
+                        synchronized(desiredLock) {
+                            if (desiredLive === target) desiredLive = null
+                        }
+                    } else if (liveStreamOpen && !input.isActive) {
+                        // Stream stopped asynchronously (e.g. device disconnect or preemption); close cleanly before reopening.
+                        watchdogJob?.cancel()
+                        watchdogJob = null
+                        input.stop()
+                        appliedLiveChain = null
+                        synchronized(desiredLock) { liveStreamOpen = false }
+                        continue
+                    } else if (!liveStreamOpen) {
+                        // Wait for any clip AudioTrack to release before opening low-latency duplex streams.
+                        player.awaitStopped()
+                        val latest = synchronized(desiredLock) { desiredLive } ?: continue
+                        input.setChain(latest.chain)
+                        appliedLiveChain = latest.chain
+                        val result = input.start()
+                        if (result == LiveStart.Started) {
+                            synchronized(desiredLock) { liveStreamOpen = true }
+                            startLiveWatchdog(input)
+                        } else {
+                            input.setChain(null)
+                            appliedLiveChain = null
+                            input.stop()
+                            val message = if (result == LiveStart.NoPermission) Res.string.live_no_permission
+                            else Res.string.live_failed
+                            val notifyFailure = synchronized(desiredLock) {
+                                if (desiredLive?.generation == latest.generation) {
+                                    desiredLive = null
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            if (notifyFailure) {
+                                scope.launch {
+                                    if (liveGeneration == latest.generation) {
+                                        live = null
+                                        liveChains = null
+                                        liveMessage = message
+                                    }
+                                }
+                            }
+                        }
+                    } else if (appliedLiveChain != target.chain) {
+                        input.setChain(target.chain)
+                        appliedLiveChain = target.chain
+                    }
+
+                    val completed = synchronized(desiredLock) {
+                        val next = desiredLive
+                        val converged = if (next == null) !liveStreamOpen else (liveStreamOpen && next.chain == appliedLiveChain)
+                        if (converged) {
+                            reconcileRunning = false
+                            reconcileDone
+                        } else {
+                            null
+                        }
+                    }
+                    if (completed != null) {
+                        completed.complete(Unit)
+                        return@withLock
+                    }
+                }
+            }
+        } catch (error: Throwable) {
+            val completed = synchronized(desiredLock) {
+                reconcileRunning = false
+                reconcileDone
+            }
+            completed.complete(Unit)
+            throw error
+        }
+    }
+
+    private fun startLiveWatchdog(input: LiveInput) {
+        watchdogJob?.cancel()
+        watchdogJob = liveScope.launch {
+            while (true) {
+                delay(WATCHDOG_INTERVAL_MILLIS)
+                if (!input.isActive) {
+                    handleUnexpectedLiveStop(input, coroutineContext[Job])
+                    return@launch
                 }
             }
         }
     }
 
-    private fun stopLive() {
-        if (live == null) return
-        live = null
-        liveChains = null
-        liveJob?.cancel()
-        liveJob = null
-        val input = LiveInputs.current ?: return
-        liveScope.launch { liveLock.withLock { input.stop() } }
+    private suspend fun handleUnexpectedLiveStop(input: LiveInput, self: Job?) {
+        liveLock.withLock {
+            val open = synchronized(desiredLock) { liveStreamOpen }
+            if (!open || input.isActive) return@withLock
+            if (watchdogJob === self) watchdogJob = null
+            input.stop()
+            appliedLiveChain = null
+            val droppedGeneration = synchronized(desiredLock) {
+                liveStreamOpen = false
+                val gen = desiredLive?.generation
+                desiredLive = null
+                gen
+            }
+            if (droppedGeneration != null) {
+                scope.launch {
+                    if (liveGeneration == droppedGeneration) {
+                        live = null
+                        liveChains = null
+                        liveMessage = Res.string.live_failed
+                    }
+                }
+            }
+        }
+    }
+
+    /** Test helper: waits until the live reconciler has finished all pending work. */
+    internal suspend fun awaitLiveIdle() {
+        while (true) {
+            val pending = synchronized(desiredLock) { if (reconcileRunning) reconcileDone else null } ?: return
+            pending.await()
+        }
     }
 
     private fun render(key: Any, with: List<EffectSlot>, without: List<EffectSlot>, prepare: Boolean) {
@@ -228,18 +420,21 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
             if (!prepare) delay(UPDATE_DELAY_MILLIS)
             if (prepare) {
                 val kind = prepareSource() ?: run {
-                    stop()
+                    if (playing == key) stopClip()
                     return@launch
                 }
+                if (playing != key) return@launch
                 sourceKind = kind
             }
-            val a = AudioEngine.previewRender(with)
-            val b = if (without == with) a else AudioEngine.previewRender(without)
+            val a = renderChain(with)
+            val b = if (without == with) a else renderChain(without)
             if (playing != key) return@launch
             if (a.isEmpty()) {
-                stop()
+                stopClip()
                 return@launch
             }
+            awaitLiveStopped()
+            if (playing != key) return@launch
             loops = a to b
             player.play(if (bypassed) b else a)
         }
@@ -249,17 +444,18 @@ class EffectAudition(private val scope: CoroutineScope, private val source: Audi
     private suspend fun prepareSource(): AuditionSourceKind? {
         val kind = runCatching { source.prepare() }.getOrNull()
         // A silent excerpt (e.g. a loop where the track does not play) is no use for listening.
-        if (kind != null && !isSilent(AudioEngine.previewRender(emptyList()))) return kind
-        return if (SampleClip.prepare()) AuditionSourceKind.Sample else null
+        if (kind != null && !isSilent(renderChain(emptyList()))) return kind
+        return if (prepareSample()) AuditionSourceKind.Sample else null
     }
 
     private fun isSilent(loop: FloatArray) = loop.none { abs(it) > SILENCE }
 
     private companion object {
-        /** Live start/stop outlive the screen that asked for them; [liveLock] keeps them in tap order. */
+        /** Live start/stop outlive the screen that asked for them; [liveLock] serializes all stream transitions. */
         val liveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val liveLock = Mutex()
         const val UPDATE_DELAY_MILLIS = 150L
+        const val WATCHDOG_INTERVAL_MILLIS = 100L
         const val SILENCE = 0.0005f   // about -66 dBFS
     }
 }

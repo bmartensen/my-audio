@@ -100,6 +100,8 @@ private:
     /** [inputChannel] other than Device opens the microphone in stereo and records that channel. */
     bool openDevice(bool duplex, InputChannel inputChannel = InputChannel::Device);
     void closeDevice();
+    /** Closes a dead live-monitoring device (e.g. after a device loss) so a new transport is never blocked. */
+    void closeInactiveMonitor();
     void mix(float *output, int channels, int numFrames, float volume, float *mixOnly);
     void writerLoop();
     int64_t mixFrames() const { return static_cast<int64_t>(mMixLeft.size()); }

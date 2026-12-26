@@ -222,6 +222,7 @@ bool MultitrackEngine::openDuplexOnce(int outputDeviceId, int inputDeviceId, boo
 bool MultitrackEngine::startMonitoring(int outputDeviceId, int inputDeviceId, bool handsFreeInput, bool bluetooth,
                                        InputChannel inputChannel) {
     std::lock_guard<std::mutex> guard(mLock);
+    closeInactiveMonitor();
     if (mOutput) return false;
     mInputPeak = 0.0f;
     mInputChannel = inputChannel;
@@ -247,6 +248,7 @@ bool MultitrackEngine::startMonitoring(int outputDeviceId, int inputDeviceId, bo
 
 bool MultitrackEngine::startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth) {
     std::lock_guard<std::mutex> guard(mLock);
+    closeInactiveMonitor();
     if (mOutput || mMixLeft.empty()) return false;
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
@@ -272,6 +274,7 @@ bool MultitrackEngine::startRecording(const std::string &path, const std::string
                                       InputChannel inputChannel, StreamPath streamPath) {
     std::lock_guard<std::mutex> guard(mLock);
     mLastStartError = kTransportStartFailed;
+    closeInactiveMonitor();
     if (mOutput) return false;
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
     mSeekRequest = -1;  // takes start at their start frame, never at a stale jump target
@@ -455,6 +458,13 @@ int64_t MultitrackEngine::stopTransport() {
     return frames;
 }
 
+void MultitrackEngine::closeInactiveMonitor() {
+    if (mOutput && mMonitorOnly && !mActive.load(std::memory_order_relaxed)) {
+        closeStreams();
+        mMonitorOnly = false;
+    }
+}
+
 void MultitrackEngine::closeStreams() {
     if (mOutput) {
         mOutput->stop();
@@ -466,6 +476,9 @@ void MultitrackEngine::closeStreams() {
         mInput->close();
         mInput.reset();
     }
+    // Release Oboe FullDuplexStream's copies only after the callbacks have stopped.
+    setSharedOutputStream(mOutput);
+    setSharedInputStream(mInput);
 }
 
 void MultitrackEngine::mix(float *output, int channels, int numFrames, float volume, float *mixOnly) {

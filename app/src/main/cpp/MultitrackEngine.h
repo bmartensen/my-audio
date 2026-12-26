@@ -118,6 +118,8 @@ private:
     void mix(float *output, int channels, int numFrames, float volume, float *mixOnly = nullptr);
     void writerLoop();
     void closeStreams();
+    /** Closes a dead live-monitoring stream (e.g. after a disconnect callback) so a new transport is never blocked. */
+    void closeInactiveMonitor();
     bool waitForWarmup();
     /** Writes [frames] of interleaved input to the take and returns their highest level above [peak]. */
     float recordInput(const float *input, int frames, int channels, float peak);

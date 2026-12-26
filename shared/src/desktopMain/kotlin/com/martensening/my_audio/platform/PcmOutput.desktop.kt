@@ -32,26 +32,33 @@ actual fun openPcmOutput(sampleRate: Int, channels: Int): PcmOutput? = runCatchi
     // Like Play and Record: the device chosen in the settings, not just the system's default output.
     val mixer = runCatching { mixerFor(PreviewOutput.deviceName(), info) }.getOrNull()
     val line = mixer?.let { AudioSystem.getSourceDataLine(format, it) } ?: AudioSystem.getSourceDataLine(format)
-    // About 80 ms of buffer: short enough that a changed setting is heard at once.
-    line.open(format, sampleRate / 12 * channels * 2)
-    line.start()
+    try {
+        // About 80 ms of buffer: short enough that a changed setting is heard at once.
+        line.open(format, sampleRate / 12 * channels * 2)
+        line.start()
+    } catch (error: Throwable) {
+        runCatching { line.close() }
+        throw error
+    }
     object : PcmOutput {
         private var bytes = ByteArray(0)
 
-        override fun write(samples: FloatArray, count: Int) {
+        override fun write(samples: FloatArray, count: Int): Boolean {
             if (bytes.size < count * 2) bytes = ByteArray(count * 2)
             for (i in 0 until count) {
                 val value = (samples[i].coerceIn(-1f, 1f) * 32767f).roundToInt()
                 bytes[i * 2] = value.toByte()
                 bytes[i * 2 + 1] = (value shr 8).toByte()
             }
-            line.write(bytes, 0, count * 2)
+            return runCatching { line.write(bytes, 0, count * 2) >= 0 }.getOrDefault(false)
         }
 
         override fun close() {
-            line.stop()
-            line.flush()
-            line.close()
+            runCatching {
+                line.stop()
+                line.flush()
+            }
+            runCatching { line.close() }
         }
     }
 }.getOrNull()
