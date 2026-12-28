@@ -175,7 +175,7 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 
 ## Images
 
-`tools/prepare_store_assets.py` derives every logo from the master in `assets/source/branding/` without new image generation. Screenshots are captures of the installed app window (about 1086×773, the contributor's own projects, light theme) that `--screenshots <folder>` places on the graphite gradient at 1920×1080, without added logos or text. Captures are named `<language>-<REGION>-<n>-<name>.png`. The English captures come from the same app started with `JAVA_TOOL_OPTIONS=-Duser.language=en -Duser.country=US`. Imported amp models and cabinets stay out of view, because their names carry third-party brands.
+`tools/prepare_store_assets.py` derives every logo from the master in `assets/source/branding/` without new image generation. Screenshots are captures of the app window (1084×771, synthetic demo projects and a setlist, light theme) that `--screenshots <folder>` places on the graphite gradient at 1920×1080, without added logos or text. Captures are named `<language>-<REGION>-<n>-<name>.png`. The English captures come from the same app started with `JAVA_TOOL_OPTIONS=-Duser.language=en -Duser.country=US`. Imported amp models and cabinets stay out of view, because their names carry third-party brands.
 
 | File | Use | Size |
 |---|---|---|
