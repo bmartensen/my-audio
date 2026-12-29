@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Publication checks
+description: What may be published, the scan before every push and the audit before a release.
+---
+
 # Publication checks
 
 A push to a public repository publishes its content immediately, on `develop` as much as on `main`. This page belongs to the [harness](../.agents/harness.md); a project may add its own audit tooling in [development](development.md).

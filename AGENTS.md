@@ -3,7 +3,7 @@
 Shared policy of the [harness](.agents/harness.md). Read `PROJECT_GUIDE.md` before working; it holds project rules, enabled modules and deviations.
 
 ## Orientation and Skills
-Check the Git state, then read only the wiki pages (index: `.wiki/README.md`) and issues the task needs. Workflows live in `.agents/skills/<name>/SKILL.md`; read the file in full when its case applies.
+Check the Git state, then read only the wiki pages (index: `.wiki/index.md`) and issues the task needs. Workflows live in `.agents/skills/<name>/SKILL.md`; read the file in full when its case applies.
 
 | Skill | Use when |
 |---|---|
@@ -21,6 +21,7 @@ Check the Git state, then read only the wiki pages (index: `.wiki/README.md`) an
 
 ## Wiki and Issues
 - `.wiki/` describes the current product, agreed behavior and decisions still in force, never personal test runs or devices. Open work lives only in GitHub Issues, user-visible history in `CHANGELOG.md`.
+- **Format:** the wiki is an Open Knowledge Format bundle. Pages start with front matter and are listed in the index ([wiki pages](.wiki/repository-rules.md#wiki-pages)).
 - **Ticket first:** Larger changes (behavior, dependencies, data formats, build or release, several modules) start from an issue. Small fixes need none.
 
 ## Working Style

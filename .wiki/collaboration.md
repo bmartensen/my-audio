@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Collaboration principles
+description: Conduct, credits, use of assistants, privacy and honest reporting.
+---
+
 # Collaboration principles
 
 These rules apply to everyone working on this project, with or without an assistant. This page belongs to the [harness](../.agents/harness.md).

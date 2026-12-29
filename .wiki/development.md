@@ -1,3 +1,9 @@
+---
+type: Runbook
+title: Development
+description: Tool setup, builds, tests, device checks, signing, release and publish runbooks.
+---
+
 # Development
 
 How to set up, build, test and publish My Audio. Rules for branches, releases and verification are in [repository rules](repository-rules.md).

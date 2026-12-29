@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Interface text
+description: Checklist for labels, menus and dialogs in every interface language.
+---
+
 # Interface text
 
 The interface stays clean, elegant and sparse: a label says what a control does, nothing more. Details live in the

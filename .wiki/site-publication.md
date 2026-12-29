@@ -1,3 +1,9 @@
+---
+type: Runbook
+title: GitHub Pages and releases
+description: Structure of the GitHub Pages site, download links, publishing a version and guide screenshots.
+---
+
 # GitHub Pages and releases
 
 `docs/` is the GitHub Pages site (deployed from `main` → `/docs`): landing page, user guide, privacy policy and legal notice in German and English. Installers are published only as GitHub releases, each with the source archive of the bundled Java runtime; no other site hosts them, because GPLv2 counts source access only from the same place as the binaries. For Windows, the download buttons lead to the [Microsoft Store](microsoft-store.md) listing; the MSI stays on the GitHub release. The martensening.com product page links the stable `/download/android/` address, the Store and `releases/latest`, so it needs no change for a release.

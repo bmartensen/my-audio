@@ -44,7 +44,7 @@ Work in the current checkout on `develop` by default. Use a Git worktree when th
 
 ## 4. Implement and verify
 
-1. Implement the acceptance criteria and add or adjust tests. Update the wiki pages whose content changes.
+1. Implement the acceptance criteria and add or adjust tests. Update the wiki pages whose content changes, as described in `.wiki/repository-rules.md#wiki-pages`.
 2. Run the `Checks` from `.wiki/development.md` and fix what the change broke.
 3. Compare the result with every acceptance criterion.
 

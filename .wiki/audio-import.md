@@ -1,3 +1,9 @@
+---
+type: Reference
+title: Stereo import and playback validation
+description: Stereo decoding and resampling of imported files, with measurements and test coverage.
+---
+
 # Stereo import and playback validation
 
 Android decodes with MediaCodec without waiting per packet and converts up to four files at once; the resampler evaluates its Kaiser-windowed sinc once per phase of the rate ratio (160 phases for 44.1 → 48 kHz) and works on blocks. On the Pixel 9, 11 MP3 stems of 3:18 import in 42 s (3 min 33 s before 0.10.4); resampling and writing take about 0.4 s per stem on the desktop JVM, so the rest is MediaCodec decoding.

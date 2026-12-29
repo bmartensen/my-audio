@@ -1,3 +1,9 @@
+---
+type: Requirements
+title: Product requirements
+description: Agreed behavior from recording and mixing to setlists, with explicit scope boundaries.
+---
+
 # Product requirements
 
 Agreed behavior of My Audio as of 0.13; open work is tracked in [issues](https://github.com/bmartensen/my-audio/issues). Proposals below are not commitments.

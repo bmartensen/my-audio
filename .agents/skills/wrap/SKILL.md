@@ -21,7 +21,7 @@ Bring work into `develop`. Calling `wrap` authorizes the commits, the merge of t
 
 ## 2. Save the checkout
 
-1. **Documents.** Match the effort to the change: a typo needs none of this. Update requirements, current work and `CHANGELOG.md` where the change affects them. Add durable decisions to `.wiki/decisions.md`, and fold or remove the entries they supersede.
+1. **Documents.** Match the effort to the change: a typo needs none of this. Update requirements, current work and `CHANGELOG.md` where the change affects them. Add durable decisions to `.wiki/decisions.md`, and fold or remove the entries they supersede. Check added and changed pages against [wiki pages](../../../.wiki/repository-rules.md#wiki-pages).
 2. **Checks.** Run `Checks` from `.wiki/development.md`. Report a check that cannot run, with the reason.
 3. **Review.** Read the full diff and stage only intended files. Leave unrelated changes alone and mention them. In an adopting repository, flag edits to harness-owned files.
 4. **Scan.** Follow [before every push](../../../.wiki/publication-checks.md#before-every-push) for the staged changes. A finding stops the run.

@@ -1,3 +1,9 @@
+---
+type: Status
+title: Current work
+description: Released version, implemented state, verification and known limits.
+---
+
 # Current work
 
 The current state of the app and the repository. Open work is in [GitHub Issues](https://github.com/bmartensen/my-audio/issues), version history in the [changelog](../CHANGELOG.md), checksums in each [GitHub release](https://github.com/bmartensen/my-audio/releases).
@@ -22,7 +28,7 @@ Original work is MIT-licensed. The MP3 encoder LAME (LGPL) is vendored unmodifie
 
 ## Verification
 
-Automated tests are the verification ([development](development.md#build-and-test)); deviations noticed in use become issues.
+Automated tests are the verification ([development](development.md#checks)); deviations noticed in use become issues.
 
 - Shared desktop tests (JVM, two gated SoundCraft tests skip without their environment), Android JVM tests and Android lint run with `gradlew`. They cover the project format and version exchange with the verbatim 0.8.5/0.8.6 readers, history, timing, start-marker takes and the MP3 encoder through the desktop native library, import and SoundCraft exchange.
 - Native tests (`tools/native_tests.ps1`) run on an Android device or emulator: bleed removal, volume envelope, stream warm-up, master tone, stereo mix, live chain and amp/cabinet.

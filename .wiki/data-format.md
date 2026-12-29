@@ -1,3 +1,9 @@
+---
+type: Reference
+title: Project data format
+description: "Project files and archives: storage, fields, format versions and compatibility between app versions."
+---
+
 # Project data format
 
 The writer selects the lowest required format: **1** for mono projects without chains, **2** when stereo tracks exist, **3** when a track/master carries an effect chain. Existing supported projects remain readable. Newer unsupported versions are rejected rather than misinterpreted. Source audio is never rewritten by a format migration.

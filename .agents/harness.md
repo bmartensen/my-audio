@@ -1,8 +1,8 @@
 # Harness
 
-**Harness version: 3.2**
+**Harness version: 4.0**
 
-This repository uses the shared assistant harness from [github.com/bmartensen/harness](https://github.com/bmartensen/harness): one lean Core policy for several assistant clients, four canonical skills (`ticket`, `decide`, `wrap`, `release`), optional harness modules, update-safe project extensibility, a public wiki as the only project memory, GitHub Issues as the only list of open work, and releases from `develop` to `main` through pull requests. The harness is copied in at a tagged version; the line above records which one. This file is harness-owned, so an update replaces it and with it the recorded version.
+This repository uses the shared assistant harness from [github.com/bmartensen/harness](https://github.com/bmartensen/harness): one lean Core policy for several assistant clients, four canonical skills (`ticket`, `decide`, `wrap`, `release`), optional harness modules, update-safe project extensibility, a wiki in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) as the only project memory, GitHub Issues as the only list of open work, and releases from `develop` to `main` through pull requests. The harness is copied in at a tagged version; the line above records which one. This file is harness-owned, so an update replaces it and with it the recorded version.
 
 ## Who owns which file
 
@@ -30,7 +30,7 @@ AGENTS.md CLAUDE.md .agents/README.md .agents/harness.md .agents/skills/ticket .
 | `.agents/skills/<custom>/` | Optional project-specific custom skills (plus `.claude/skills/<custom>/` adapters if using Claude Code) |
 | `CHANGELOG.md` | User-visible changes per released version |
 | `README.md` | The repository's front page |
-| `.wiki/README.md` | Index of the wiki, including Core and any enabled module pages |
+| `.wiki/index.md` | Index of the wiki with its format version, including Core and any enabled module pages |
 | `.wiki/current-work.md`, `.wiki/app-requirements.md`, `.wiki/decisions.md` | Current state, agreed behavior, durable decisions |
 | `.wiki/microsoft-store.md`, `.wiki/google-play.md` | Store listings, only when opting into `store-listings` |
 | `.github/ISSUE_TEMPLATE/*` | Issue forms worded for the project |
@@ -71,7 +71,8 @@ Run these steps on `develop` in a clean working tree, from Git Bash, a POSIX she
 4. Fill in the project-owned files, replacing every `<placeholder>`:
    - `PROJECT_GUIDE.md`: product direction, enabled harness modules, labels, Repository section (visibility, branch protection, push owners), version location, and any project rules or explicit deviations from `AGENTS.md`.
    - `.wiki/development.md`: `Checks`, `Release` and `Publish` runbooks for the project.
-   - `.wiki/README.md`: list the project's pages alongside the Core and enabled module pages.
+   - `.wiki/index.md`: list the project's pages alongside the Core and enabled module pages. Move the entries of an existing wiki index under another name into it and delete the old file.
+   - Give every existing wiki page the front matter described in [wiki pages](../.wiki/repository-rules.md#wiki-pages).
    - Merge any existing wiki page that covers a starter under another name (e.g. `product-requirements.md` → `app-requirements.md`) and delete the duplicate; move any wiki backlog to GitHub Issues and delete the backlog page.
    - Add optional `.agents/extensions/<skill>.md` hooks only where a skill genuinely needs project-specific steps beyond `.wiki/development.md`.
 5. Set up GitHub as in [repository rules](../.wiki/repository-rules.md#repository-settings): `develop` as default branch, protection of `main` and `develop`, merge commits only, milestones, and [label sync](../.wiki/repository-rules.md#label-sync).
@@ -89,7 +90,7 @@ Run these steps on `develop` in a clean working tree, from Git Bash, a POSIX she
    ```
 
 3. Replace the Core files and enabled module files with `git checkout FETCH_HEAD -- <the list of the new version>`. Remove files the changelog says the new version no longer has (`git rm -r <path>`).
-4. Apply any project actions named in the changelog by hand; project-owned files (`PROJECT_GUIDE.md`, `.wiki/development.md`, `.agents/extensions/`, custom skills) are never overwritten.
+4. Apply any project actions named in the changelog by hand; project-owned files (`PROJECT_GUIDE.md`, `.wiki/development.md`, `.agents/extensions/`, custom skills) are never overwritten. Where the description of a harness page changed, copy it into its entry in `.wiki/index.md`.
 5. Review with `git diff --staged` and commit on `develop`, e.g. "Update harness to <version>".
 
 ## Credits

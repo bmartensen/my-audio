@@ -1,3 +1,9 @@
+---
+type: Store Listing
+title: Microsoft Store
+description: Every Partner Center field, listing text and image for the Windows app.
+---
+
 # Microsoft Store
 
 Everything Partner Center asks for when submitting the Windows app, in the order of its pages. The listing texts follow the guide style: what the app does, no filler, no semicolons. Description and features name the core of the app, not the refinements of the latest version. Those belong in *What's new in this version*. German and English listings are deliberate localizations. Package and signing: [issue #18](https://github.com/bmartensen/my-audio/issues/18) and [decisions](decisions.md).

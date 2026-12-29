@@ -1,3 +1,9 @@
+---
+type: Reference
+title: Audio transport, calibration and processing
+description: Calibration, capture and playback, bleed removal, effects, amp models and live monitoring.
+---
+
 # Audio transport, calibration and processing
 
 Android uses C++/Oboe full-duplex audio; Windows uses miniaudio. Projects use 48 kHz. Offline track/mix processing is shared, while device selection and real-time transport remain platform-specific. See [modeling](modeling.md) and [data format](data-format.md) for boundaries and persistence.

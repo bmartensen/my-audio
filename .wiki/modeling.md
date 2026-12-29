@@ -1,3 +1,9 @@
+---
+type: Reference
+title: Modeling and architecture
+description: How projects, tracks, time, effects and platform services are modeled in the code.
+---
+
 # Modeling and architecture
 
 My Audio models a musical sketch as a project containing tracks, notes, a metronome and a master effect chain. Each track owns one recording/import and its processing parameters. Stopping a take saves a new track. There are no freely arranged clip segments or take lists: the model follows the direct recording workflow.

@@ -1,6 +1,12 @@
+---
+type: Rules
+title: Repository rules
+description: Branches, releases, worktrees, issues, wiki pages, changelog, verification and GitHub settings.
+---
+
 # Repository rules
 
-How work moves through this repository: branches, issues, changelog, verification and settings. Permissions are in [AGENTS.md](../AGENTS.md), project specifics in [PROJECT_GUIDE.md](../PROJECT_GUIDE.md), runbooks in [development](development.md), step-by-step workflows in the [skills](../.agents/README.md). This page belongs to the [harness](../.agents/harness.md) Core.
+How work moves through this repository: branches, issues, wiki pages, changelog, verification and settings. Permissions are in [AGENTS.md](../AGENTS.md), project specifics in [PROJECT_GUIDE.md](../PROJECT_GUIDE.md), runbooks in [development](development.md), step-by-step workflows in the [skills](../.agents/README.md). This page belongs to the [harness](../.agents/harness.md) Core.
 
 ## Branches and releases
 
@@ -35,6 +41,39 @@ Open work, feature requests and bug reports are GitHub Issues, never a backlog p
 - Agreed behavior still goes to [requirements](app-requirements.md) and decisions to [decisions](decisions.md); an issue links them instead of repeating them.
 
 **Ticket first.** Every larger change is motivated by an issue before it is implemented: new or changed behavior, a new dependency or license, a change to a data format, the build or the release process, or work across several modules. The issue says why the change is made and what it covers; its commits reference it (`Closes #<n>` when they complete it). GitHub closes the issue when that commit reaches `develop`; its milestone names the release that ships it. Small things go without an issue: wording and typos, comments, documentation fixes, minor UI polish and obvious one-line fixes. When in doubt, open the issue; it costs a minute and keeps the history traceable.
+
+## Wiki pages
+
+`.wiki/` is an [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) (OKF) 0.3 bundle: Markdown pages with YAML front matter and an index. Assistants and viewers can choose pages by type and description without opening each one.
+
+Every page except `index.md` starts with these fields:
+
+```yaml
+---
+type: Reference
+title: Data format
+description: "Project files: structure, versions and migration."
+---
+```
+
+- **`title`** is the page heading. **`description`** is one sentence that tells a reader whether to open the page. Quote a value that contains `: ` or ` #` or starts with a special character.
+- **`type`** is one of the values below. A project may add its own.
+
+  | Type | Page |
+  |---|---|
+  | `Status` | Current state, verification and limits |
+  | `Requirements` | Agreed behavior and exclusions |
+  | `Decisions` | Durable choices with reasons |
+  | `Runbook` | Steps and commands to follow |
+  | `Rules` | Rules that apply to all work of a kind |
+  | `Store Listing` | Fields and texts of one store |
+  | `Reference` | Any other topic, such as architecture or a data format |
+
+- **`status`** is set only to `draft` for a page that is not agreed yet, or to `deprecated` for one kept although it is outdated. A page without it is current.
+- **`index.md`** declares `okf_version`, `title` and `description` of the wiki and lists every page under a heading, as `* [Title](page.md) - Description`, with the values from the page. An `index.md` in a subfolder has no front matter.
+- **Keep both current:** a change that adds, renames or removes a page, or alters what it covers, updates its front matter and its index entry too.
+
+Other OKF fields are optional. Links are relative and may lead out of the wiki, for example to `../AGENTS.md`; OKF tools treat those as external.
 
 ## Changelog
 
