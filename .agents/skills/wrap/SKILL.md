@@ -1,28 +1,58 @@
 ---
 name: wrap
-description: Save a repository work session safely on develop, proportionally to what changed (full wrap or /wrap checkpoint). Use when the user invokes /wrap or $wrap, or asks to wrap up, checkpoint, save or back up work by checking wiki consistency, verifying changes, committing to develop and pushing only when authorized.
+description: Save finished work on develop - verify, update wiki and changelog, scan for secrets, commit, merge and remove ticket worktrees, push. Use only when the user invokes /wrap or $wrap (optionally with "checkpoint", "all" or issue numbers) or explicitly asks to commit, save or wrap up the work.
 ---
 
 # Wrap
 
-Save the session's work on `develop` proportionally to its scope: reconcile docs as needed, verify, commit and push only within the user's current authorization. `AGENTS.md`, `PROJECT_GUIDE.md` and `.wiki/repository-rules.md` take precedence over these steps.
+Bring work into `develop`. Calling `wrap` authorizes the commits, the merge of ticket worktrees and one push for this run. A no-commit or no-push instruction limits it accordingly.
 
-## Workflow
+| Call | Does |
+|---|---|
+| `wrap` | Saves the current checkout. In a ticket worktree it also merges it into `develop` and removes it. |
+| `wrap #<n>` | The same for the worktree of that ticket. |
+| `wrap all` | Saves the main checkout, then every ticket worktree one after another, so that only `develop` remains. |
+| `wrap checkpoint` | Saves an interim state: checks, scan and commit, without changelog and wiki review. A worktree is kept and its branch is not pushed. |
 
-1. **Scope and mode.** Ensure `AGENTS.md` and `PROJECT_GUIDE.md` rules are active (no need to re-read if already in context), and read `.agents/extensions/wrap.md` if present. Invoking `wrap` or explicitly asking to save authorizes committing (and pushing unless restricted) for this one run only. A no-commit, no-push or preparation-only instruction limits this workflow to documentation checks and verification. Never initialize Git or rewrite history.
-   - **Checkpoint / small fix** (explicit `/wrap checkpoint`, mid-session WIP, or minor changes like typos, docs or one-liners): run checks, diff/secret review and commit/push; skip `CHANGELOG.md` and full wiki audit unless a wiki contradiction was introduced.
-   - **Full wrap** (completed feature, behavior change or multi-file work): run full wiki, changelog and issue reconciliation below.
-2. **Branch.** Commit on `develop`. If the checkout is on `main` or another branch, stop and ask; never commit to `main`.
-3. **Wiki, changelog and issues (full wrap; targeted only for small fixes).**
-   - Reconcile `.wiki/app-requirements.md` (agreed behavior), newest dated group of `.wiki/decisions.md` (durable choices) and `.wiki/current-work.md` (product state, verification coverage and known limits — public wiki: never personal test runs, device state or session logs).
-   - Add user-visible changes to `CHANGELOG.md` and fix wiki contradictions.
-   - Identify completed issues for `Closes #<n>`. If a larger change has no issue yet, note it briefly and offer to open one.
-4. **Verify.** Run the relevant checks from `.wiki/development.md` (section `Checks`) plus any project hook steps from `.agents/extensions/wrap.md`. If a check cannot run, state exactly why.
-5. **Review.** Inspect `git status --short` and the full diff. Mention unrelated pre-existing changes without reverting them. Flag unintended edits to harness-owned files (`.agents/harness.md`). Stage only intended files and check the staged list for secrets, personal data and build artifacts.
-6. **Commit.** Write a concise English commit message with `Closes #<n>` lines where applicable. Include wiki updates in the same commit as the implementation they describe. Add no agent/model authorship credits or trailers. Never create version tags here.
-7. **Push, if authorized.** Inspect every push URL from `git remote get-url --push --all <remote>`; each must match the intended destination and any push owners in `PROJECT_GUIDE.md`. Push with an explicit refspec (`git push <remote> develop:develop`). If the destination is unclear, stop after committing locally and ask. Never switch remotes or branches automatically.
-8. **Report.** Summarize what was committed, verification results and scope, push target (or local-only), issues closed on push to `develop`, and remaining caveats.
+## 1. Prepare
 
-## Safety
+1. Read `PROJECT_GUIDE.md` and `.agents/extensions/wrap.md` if present.
+2. Run `git status --short --branch` and `git worktree list`. The main checkout must be on `develop`; otherwise stop and ask.
 
-- Never commit to or push `main`, open/merge a release PR (use `release`), publish externally (use `publish`), override a no-push instruction or run destructive Git commands without explicit request.
+## 2. Save the checkout
+
+1. **Documents.** Match the effort to the change: a typo needs none of this. Update requirements, current work and `CHANGELOG.md` where the change affects them. Add durable decisions to `.wiki/decisions.md`, and fold or remove the entries they supersede.
+2. **Checks.** Run `Checks` from `.wiki/development.md`. Report a check that cannot run, with the reason.
+3. **Review.** Read the full diff and stage only intended files. Leave unrelated changes alone and mention them. In an adopting repository, flag edits to harness-owned files.
+4. **Scan.** Follow [before every push](../../../.wiki/publication-checks.md#before-every-push) for the staged changes. A finding stops the run.
+5. **Commit.** Write a short English message with `Closes #<n>` for completed issues, one commit per ticket where the changes can be separated. No assistant credits or trailers, no tags.
+
+## 3. Merge a ticket worktree
+
+After its commit, for each worktree in this run:
+
+1. In the worktree, run `git rebase develop`. This branch was never pushed, so rebasing it is safe. Resolve conflicts by keeping the intent of both changes; if that is unclear, run `git rebase --abort`, keep the worktree and ask. If the rebase moved the branch, run the checks again.
+2. In the main checkout, run `git merge --ff-only <branch>`. If uncommitted changes there block it, keep the worktree and report it; never stash or commit them for this purpose.
+3. Check `git status --short --ignored` in the worktree and save ignored files that are still needed, such as release artifacts. Leave the worktree, using the client's exit function if it has one, and run in the main checkout:
+
+   ```sh
+   git worktree remove <path>
+   git branch -d <branch>
+   git worktree prune
+   ```
+
+   Never force these commands. A lock or an open file means that another session may be using the worktree: report it. Once it is free, the next `wrap all` finishes the removal.
+
+With `wrap all`, skip worktrees whose work is incomplete or fails its checks, and name them. Leave worktrees and branches alone that do not belong to ticket work.
+
+## 4. Push
+
+1. Check every URL from `git remote get-url --push --all <remote>` against the intended destination and the push owners in `PROJECT_GUIDE.md`. If it is unclear, stop and ask.
+2. Scan the commits that are not pushed yet ([before every push](../../../.wiki/publication-checks.md#before-every-push)). In a public repository, a finding or a missing scanner stops the push.
+3. Run `git push <remote> develop:develop`. If the remote moved on, fetch, merge it into `develop`, repeat checks and scan, and push again. Never force.
+
+## 5. Report
+
+Name commits, merged tickets, check and scan results, push target and closed issues. List every worktree that remains with its reason, and offer `wrap all` if finished work is waiting.
+
+`wrap` never touches `main`, opens a release pull request or publishes a release; that is `release`.

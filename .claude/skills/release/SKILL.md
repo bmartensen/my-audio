@@ -1,6 +1,7 @@
 ---
 name: release
-description: Prepare, verify and tag a new project version on main (version bump, changelog, artifacts, checks, Release PR develop -> main, merge commit, v<version> tag and sync back into develop) without publishing externally. Use when the user invokes /release or $release (optionally with a version) or asks to cut or prepare a release.
+description: Cut a new project version - prepare and verify it on develop, merge the release pull request into main, tag it, and offer the project's publish targets. Use only when the user explicitly invokes /release or $release, optionally with a version, or with "publish" to distribute an existing tag.
+disable-model-invocation: true
 ---
 
 Read and follow the repository-root `.agents/skills/release/SKILL.md` in full.

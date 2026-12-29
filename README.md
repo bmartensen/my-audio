@@ -72,7 +72,7 @@ Kotlin and Compose Multiplatform share the UI, project model and session logic. 
 
 Ideas, bug reports and pull requests are welcome. Report bugs and request features as [issues](https://github.com/bmartensen/my-audio/issues/new/choose); open work is tracked there too. A larger change starts from an issue that explains why it is made; small fixes can go straight to a pull request. Pull requests target `develop`, where development happens; `main` holds the latest release. Project knowledge lives in the [wiki](.wiki/README.md): agreed behavior in [requirements](.wiki/app-requirements.md) and choices in [decisions](.wiki/decisions.md). Please read the [collaboration principles](.wiki/collaboration.md) first.
 
-[`AGENTS.md`](AGENTS.md) is the shared policy for contributors and coding assistants and [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) adds what is specific to My Audio (`CLAUDE.md` and `GEMINI.md` import both); five shared workflows (`start`, `decide`, `wrap`, `release`, `publish`) live in [`.agents/`](.agents/README.md). They come from the [harness](https://github.com/bmartensen/harness) at the version recorded in [`.agents/harness.md`](.agents/harness.md).
+[`AGENTS.md`](AGENTS.md) is the shared policy for contributors and coding assistants and [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) adds what is specific to My Audio (`CLAUDE.md` imports both); four shared workflows (`ticket`, `decide`, `wrap`, `release`) live in [`.agents/`](.agents/README.md). They come from the [harness](https://github.com/bmartensen/harness) at the version recorded in [`.agents/harness.md`](.agents/harness.md).
 
 ## License and credits
 

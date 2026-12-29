@@ -1,21 +1,20 @@
 # Repository rules
 
-How work moves through this repository: branches, releases, publishing, issues, changelog and verification. Policy is in [AGENTS.md](../AGENTS.md), project specifics in [PROJECT_GUIDE.md](../PROJECT_GUIDE.md), runbooks in [development](development.md). This page belongs to the [harness](../.agents/harness.md) Core.
-
-## Git and project memory
-
-Commit, push, release and publish permission rules are in [AGENTS.md](../AGENTS.md). Update the wiki alongside meaningful changes: decisions newest-first, current work as the state of the product with its verification approach and known limits, never a log of individual test runs. User-visible changes go into `CHANGELOG.md`. Shared workflows: [.agents](../.agents/README.md).
+How work moves through this repository: branches, issues, changelog, verification and settings. Permissions are in [AGENTS.md](../AGENTS.md), project specifics in [PROJECT_GUIDE.md](../PROJECT_GUIDE.md), runbooks in [development](development.md), step-by-step workflows in the [skills](../.agents/README.md). This page belongs to the [harness](../.agents/harness.md) Core.
 
 ## Branches and releases
 
-- `develop` is the default and working branch. All commits and wiki updates land there and are pushed there, so visitors see the current state; no feature branches unless `PROJECT_GUIDE.md` says otherwise. Pull requests from contributors target `develop`. It is protected against force pushes and deletion; direct pushes stay allowed.
-- `main` holds released versions only, so it (and a site published from `main`) shows the latest release. It is protected: changes only through a pull request (no required approval), no direct or force pushes, no deletion, also for admins. Only merge commits are allowed in the repository.
-- Every project has a version, websites included: each release has a version number, a tag and a changelog entry, so it is always clear which version is live.
-- **Release (`release` skill):** on `develop`, raise the version where the project keeps it, update `CHANGELOG.md`, [current work](current-work.md) and any project release assets/texts described in [development](development.md) (such as store *What's new* when using the `store-listings` module), then build and verify the candidate and complete the [publication checks](publication-checks.md). Push `develop`, open a pull request `develop` → `main` titled `Release <version>` whose body is the changelog entry (`gh pr create --base main --head develop --title "Release <version>"`), merge it with a merge commit (`gh pr merge --merge`), put the annotated tag `v<version>` on that merge commit, and sync `main` back into `develop`. A release stops before any external upload or publication.
-- **Publish (`publish` skill):** distribute an already-tagged `v<version>` to one or more external targets defined in [development](development.md) (such as a GitHub release, website upload, package registry, app store submission or media distributor), either by CLI commands or a guided manual checklist. Every external or irreversible step requires the user's explicit confirmation.
-- **Follow-up:** content published from `main` that can only be completed once the release exists (e.g. download links to the assets of the GitHub release) goes into a pull request `develop` → `main` titled `Follow-up <version>: <change>`, whose body states that it adds no new version and no tag. Documentation and wiki changes never need one; they are visible on `develop`.
-- After a merge into `main`, bring the merge commit back into `develop` (`git merge --ff-only origin/main`, or a plain merge if `develop` moved on) and push `develop`. `main` then never holds anything `develop` lacks, so the next release pull request has no conflicts.
-- **Private repositories:** GitHub offers branch protection for private repositories only on paid plans. Without it, the protection rules above apply by convention, and the Repository section of `PROJECT_GUIDE.md` says so. A project may also name the owners its pushes are restricted to there.
+- **`develop`** is the default and working branch, so visitors see the current state. Contributor pull requests target it. It is protected against force pushes and deletion; direct pushes stay allowed.
+- **`main`** holds released versions only, so it (and a site published from it) shows the latest release. It changes only through pull requests from `develop`, without required approval, also for admins. The repository allows merge commits only.
+- **Versions:** every project has one, websites included. Each release has a version number, an annotated tag `v<version>` on its merge commit in `main` and a changelog entry.
+- **Release:** a pull request titled `Release <version>` whose body is the changelog entry. The [release skill](../.agents/skills/release/SKILL.md) describes the steps. Publishing to external targets follows the tag and needs confirmation per target.
+- **Follow-up:** content published from `main` that can only be completed once the release exists (e.g. download links to its assets) goes into a pull request titled `Follow-up <version>: <change>`, whose body states that it adds no new version and no tag. Documentation and wiki changes never need one.
+- After every merge into `main`, the merge commit is brought back into `develop`, so `main` never holds anything `develop` lacks.
+- **Private repositories:** GitHub offers branch protection for them only on paid plans. Without it, the rules above apply by convention, and the Repository section of `PROJECT_GUIDE.md` says so. A project may also name the owners its pushes are restricted to there.
+
+## Worktrees
+
+Work normally happens directly on `develop` in the main checkout. Tickets that are worked on in parallel each get a Git worktree with a local branch (`ticket/<n>`, or the name the client chose), because two assistants in one checkout would mix their changes. The [ticket skill](../.agents/skills/ticket/SKILL.md) creates the worktree. The [wrap skill](../.agents/skills/wrap/SKILL.md) rebases the branch onto `develop`, merges it as a fast-forward and removes worktree and branch. Ticket branches are never pushed, and a release starts only when all ticket work is merged.
 
 ## Issues
 

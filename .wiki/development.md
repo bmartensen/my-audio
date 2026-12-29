@@ -48,6 +48,8 @@ An explicit SDK path conflicting with `local.properties` fails with instructions
 
 Manual fallback: install [Temurin 21](https://adoptium.net/temurin/releases/?version=21), [Android command-line tools](https://developer.android.com/studio#command-tools) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/), select the C++ workload, and rerun `-Check`.
 
+A fresh checkout or Git worktree has no `local.properties` and no `.venv`: run `.\setup.ps1` there first.
+
 ## Checks
 
 ```powershell
@@ -219,7 +221,7 @@ Steps run on `develop` by `release` before opening `Release <version>` (builds a
 
 ## Publish
 
-Targets distributed from an already-tagged `v<version>` by `publish` (detailed commands and checks in [publishing a version](site-publication.md#publishing-a-version)):
+Targets that `release` offers after tagging `v<version>`, each with explicit confirmation (detailed commands and checks in [publishing a version](site-publication.md#publishing-a-version)):
 
 - **`github`** (automated): build signed Android APK, Windows MSI/MSIX and checksums from the tagged commit, verify the matching Temurin full source archive, and publish via `tools/publish_github_release.ps1`.
 - **`pages`** (PR `Follow-up <version>`): update download links and guide screenshots in `docs/` on `develop`, then merge a `Follow-up <version>` pull request into `main` once the GitHub release assets are live.
