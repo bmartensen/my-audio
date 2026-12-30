@@ -19,7 +19,7 @@ Deutschland
 
 ## Kontakt
 
-E-Mail: [info@martensening.com](mailto:info@martensening.com) – am schnellsten per E-Mail.
+E-Mail: [info@martensening.com](mailto:info@martensening.com)
 
 ## Haftungsausschluss für Software
 
