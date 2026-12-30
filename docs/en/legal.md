@@ -19,7 +19,7 @@ Germany
 
 ## Contact
 
-E-mail: [info@martensening.com](mailto:info@martensening.com) – e-mail is the fastest way.
+E-mail: [info@martensening.com](mailto:info@martensening.com)
 
 ## Software disclaimer
 
