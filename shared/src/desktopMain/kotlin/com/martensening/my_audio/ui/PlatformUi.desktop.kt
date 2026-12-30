@@ -16,3 +16,5 @@ actual fun OnAppBackground(action: () -> Unit) = Unit
 actual fun NoSuggestionsKeyboard(content: @Composable () -> Unit) = content()
 
 actual fun editorDialogProperties() = DialogProperties(usePlatformDefaultWidth = false)
+
+actual val editorsInSidePanel = true

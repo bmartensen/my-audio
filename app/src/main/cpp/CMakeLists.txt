@@ -26,6 +26,7 @@ add_library(myaudio SHARED
         Mp3Encoder.cpp
         EffectPreview.cpp
         ProjectMix.cpp
+        RenderCache.cpp
         TrackProcessing.cpp
         BleedRemoval.cpp
         Wav.cpp)

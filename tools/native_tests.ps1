@@ -48,7 +48,7 @@ foreach ($source in $sources) {
     if ($source.BaseName -in @('stereo_mix_test', 'airwindows_test', 'live_chain_test')) {
         # The mix links the Airwindows effects of the effect library (slow to compile: ~1400 files).
         $airwindows = Join-Path $repo 'app\src\main\cpp\third_party\airwindows'
-        $extraSources = @('ProjectMix.cpp', 'Wav.cpp', 'TrackProcessing.cpp', 'BleedRemoval.cpp', 'Metronome.cpp',
+        $extraSources = @('ProjectMix.cpp', 'RenderCache.cpp', 'Wav.cpp', 'TrackProcessing.cpp', 'BleedRemoval.cpp', 'Metronome.cpp',
             'AirwindowsEffects.cpp', 'LiveChain.cpp') | ForEach-Object { Join-Path $repo "app\src\main\cpp\$_" }
         $extraSources += Join-Path $airwindows 'airwin_consolidated_base.cpp'
         $extraSources += (Get-ChildItem (Join-Path $airwindows 'autogen_airwin') -Filter '*.cpp').FullName

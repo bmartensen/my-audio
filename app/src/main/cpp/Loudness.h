@@ -4,6 +4,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <thread>
 #include <vector>
 
 #include "Tone.h"
@@ -67,24 +68,30 @@ inline double integratedLoudness(const std::vector<float> &left, const std::vect
 inline double integratedLoudnessStreamed(const std::vector<float> &left, const std::vector<float> &right) {
     const size_t frames = std::min(left.size(), right.size());
     if (frames == 0) return -std::numeric_limits<double>::infinity();
-    Biquad shelfL(1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585);
-    Biquad highPassL(1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621);
-    Biquad shelfR = shelfL;
-    Biquad highPassR = highPassL;
     constexpr size_t block = 19200;  // 400 ms
     constexpr size_t hop = 4800;     // 100 ms
-    std::vector<double> hops;
-    hops.reserve(frames / hop + 1);
-    double sum = 0.0;
-    for (size_t i = 0; i < frames; ++i) {
-        const double l = highPassL.process(shelfL.process(left[i]));
-        const double r = highPassR.process(shelfR.process(right[i]));
-        sum += l * l + r * r;
-        if ((i + 1) % hop == 0 || i + 1 == frames) {
-            hops.push_back(sum);
-            sum = 0.0;
+    auto hopSums = [frames](const std::vector<float> &channel) {
+        Biquad shelf(1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585);
+        Biquad highPass(1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621);
+        std::vector<double> sums;
+        sums.reserve(frames / hop + 1);
+        double sum = 0.0;
+        for (size_t i = 0; i < frames; ++i) {
+            const double value = highPass.process(shelf.process(channel[i]));
+            sum += value * value;
+            if ((i + 1) % hop == 0 || i + 1 == frames) {
+                sums.push_back(sum);
+                sum = 0.0;
+            }
         }
-    }
+        return sums;
+    };
+    // Both channels at once: this runs for every change of the mix.
+    std::vector<double> rightHops;
+    std::thread rightChannel([&] { rightHops = hopSums(right); });
+    std::vector<double> hops = hopSums(left);
+    rightChannel.join();
+    for (size_t k = 0; k < hops.size(); ++k) hops[k] += rightHops[k];
     std::vector<double> powers;
     if (frames < block) {
         double total = 0.0;
@@ -156,7 +163,7 @@ inline void limitPeaks(std::vector<float> &left, std::vector<float> &right, floa
  */
 inline void masterLoudness(std::vector<float> &left, std::vector<float> &right, float targetLufs, float ceilingDb,
                            float maxGainDb, int sampleRate) {
-    const double loudness = integratedLoudness(left, right);
+    const double loudness = integratedLoudnessStreamed(left, right);
     if (!std::isfinite(loudness)) return;
     const auto gain = static_cast<float>(std::pow(10.0, std::min<double>(targetLufs - loudness, maxGainDb) / 20.0));
     for (float &sample : left) sample *= gain;

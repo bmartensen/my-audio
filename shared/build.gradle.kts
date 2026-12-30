@@ -34,6 +34,8 @@ kotlin {
         }
         named("desktopTest").dependencies {
             implementation(libs.junit)
+            // The main dispatcher of the project session.
+            implementation(libs.kotlinx.coroutines.swing)
             // Tests edit project files with org.json, which also checks the files stay readable for it.
             implementation(libs.org.json)
         }

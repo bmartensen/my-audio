@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,9 +103,12 @@ private class LibraryEntry(
 
 /**
  * The effect library from the home screen: every effect the app can render, searchable and
- * filtered by category. A check box puts an effect into the selection that "Add effect" offers;
- * deselecting never touches projects that already use it. Imported amp models and cabinets follow
+ * filtered by category. A star makes an effect a favorite, which comes first when adding effects;
+ * removing it never touches projects that already use the effect. Imported amp models and cabinets follow
  * the own effects; [onImportTones] lets the platform pick files and reports what the import added.
+ *
+ * With [onPick] it is the picker of a project instead: favorites first, and + adds an effect with the values it was
+ * auditioned with.
  */
 @Composable
 fun LibraryContent(
@@ -113,7 +116,10 @@ fun LibraryContent(
     onBack: () -> Unit,
     tones: ToneLibrary? = ToneLibrary.current,
     onImportTones: (((ToneImportResult?) -> Unit) -> Unit)? = null,
-    chainPresets: ChainPresetLibrary? = null
+    chainPresets: ChainPresetLibrary? = null,
+    /** What effects are auditioned with: the bundled sample, or the project's own sound in the picker. */
+    auditionSource: AuditionSource = SampleAuditionSource,
+    onPick: ((ChainEffect) -> Unit)? = null
 ) {
     val selection by library.selection.collectAsState()
     val toneList by remember(tones) { tones?.tones ?: MutableStateFlow(emptyList()) }.collectAsState()
@@ -124,7 +130,7 @@ fun LibraryContent(
     var renamingPreset by remember { mutableStateOf<String?>(null) }
     var deletingPreset by remember { mutableStateOf<String?>(null) }
     fun importTones() = onImportTones?.invoke { result ->
-        // Imported tones are selected right away, so "Add effect" offers them.
+        // Imported tones are favorites right away, so they are found first when adding effects.
         result?.added?.forEach { library.setSelected(EffectLibrary.toneId(it.hash), true) }
         scope.launch {
             snackbar.showSnackbar(
@@ -133,9 +139,9 @@ fun LibraryContent(
             )
         }
     }
-    // Every effect can be heard on the bundled sample, also before selecting it. One entry at a time
+    // Every effect can be heard before it is added. One entry at a time
     // unfolds its parameters; they start from the defaults, are heard while playing and never stored.
-    val audition = rememberEffectAudition(SampleAuditionSource)
+    val audition = rememberEffectAudition(auditionSource)
     var expandedId by remember { mutableStateOf<String?>(null) }
     var tuned by remember { mutableStateOf<ChainEffect?>(null) }
     fun expand(id: String) {
@@ -158,6 +164,12 @@ fun LibraryContent(
         },
         selected = entry.id in selection,
         onSelect = { library.setSelected(entry.id, it) },
+        onPick = onPick?.let { pick ->
+            {
+                audition.stop()
+                pick(tuned?.takeIf { expandedId == entry.id } ?: EffectChoice(entry.id).create())
+            }
+        },
         playing = audition.playing == entry.id,
         onPlay = {
             expand(entry.id)
@@ -173,7 +185,7 @@ fun LibraryContent(
                     tuned = changed
                     audition.update(entry.id, listOf(EffectSlot(changed)), emptyList())
                 }
-                EffectLibrary.toneHash(entry.id)?.let { hash ->
+                if (onPick == null) EffectLibrary.toneHash(entry.id)?.let { hash ->
                     TextButton(onClick = { removingTone = hash }) { Text(stringResource(Res.string.tone_remove)) }
                 }
             }
@@ -283,11 +295,17 @@ fun LibraryContent(
         }
         return inFilter && words.all { it in text }
     }
-    val shownOwn = own.filter { it.matches() }
-    val shownTones = toneEntries.filter { it.matches() }
+    // The picker lists favorites once, at the top; the filter for them shows them in their sections.
+    val shownFavorites = if (onPick == null || filter != LibraryFilter.All) emptyList()
+        else (own + toneEntries + airwindows).filter { it.id in selection && it.matches() }
+    val favoriteIds = shownFavorites.map { it.id }.toSet()
+    val shownOwn = own.filter { it.id !in favoriteIds && it.matches() }
+    val shownTones = toneEntries.filter { it.id !in favoriteIds && it.matches() }
     // The section with its import button stays visible without filter, also while it is still empty.
-    val showToneSection = onImportTones != null && (shownTones.isNotEmpty() || (query.isBlank() && filter == LibraryFilter.All))
-    val shownAirwindows = airwindows.filter { it.matches() }
+    val showToneSection = shownTones.isNotEmpty() ||
+        (onImportTones != null && query.isBlank() && filter == LibraryFilter.All)
+    val shownAirwindows = airwindows.filter { it.id !in favoriteIds && it.matches() }
+    val shownCount = shownFavorites.size + shownOwn.size + shownTones.size + shownAirwindows.size
     val chainSummaries = presetList.associateWith { chainSummary(it.chain) }
     val shownChains = if (filter == LibraryFilter.All) {
         val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
@@ -298,7 +316,7 @@ fun LibraryContent(
     } else emptyList()
 
     Scaffold(
-        topBar = { BackTopAppBar(title = stringResource(Res.string.library_title), onBack = onBack) },
+        topBar = { BackTopAppBar(title = stringResource(if (onPick == null) Res.string.library_title else Res.string.effect_add), onBack = onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -338,8 +356,7 @@ fun LibraryContent(
                     }
                 }
                 Text(
-                    pluralStringResource(Res.plurals.library_count, shownOwn.size + shownTones.size + shownAirwindows.size,
-                        shownOwn.size + shownTones.size + shownAirwindows.size),
+                    pluralStringResource(Res.plurals.library_count, shownCount, shownCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -388,15 +405,19 @@ fun LibraryContent(
                         )
                     }
                 }
+                if (shownFavorites.isNotEmpty()) {
+                    item(key = "favorites") { LibraryHeader(stringResource(Res.string.library_filter_selected)) }
+                    items(shownFavorites, key = { it.id }) { entry -> EntryRow(entry) }
+                }
                 if (shownOwn.isNotEmpty()) {
                     item(key = "own") { LibraryHeader(stringResource(Res.string.library_section_own)) }
                     items(shownOwn, key = { it.id }) { entry -> EntryRow(entry) }
                 }
                 if (showToneSection) {
                     item(key = "tones") {
-                        LibraryHeader(stringResource(Res.string.library_section_tones)) {
-                            TextButton(onClick = { importTones() }) { Text(stringResource(Res.string.tones_import)) }
-                        }
+                        LibraryHeader(stringResource(Res.string.library_section_tones), if (onImportTones == null) null else {
+                            { TextButton(onClick = { importTones() }) { Text(stringResource(Res.string.tones_import)) } }
+                        })
                     }
                     if (toneEntries.isEmpty()) item(key = "tones-hint") {
                         Text(
@@ -420,7 +441,7 @@ fun LibraryContent(
                         )
                     }
                 }
-                if (shownChains.isEmpty() && shownOwn.isEmpty() && shownAirwindows.isEmpty() && !showToneSection) {
+                if (shownChains.isEmpty() && shownCount == 0 && !showToneSection) {
                     item(key = "empty") {
                         Text(
                             stringResource(Res.string.library_empty),
@@ -450,7 +471,8 @@ private fun LibraryHeader(title: String, action: (@Composable () -> Unit)? = nul
 
 /**
  * One effect: name, category and description; a tap unfolds the full description and the effect's
- * [controls], ▶ plays it on the sample (with the A/B switch while it plays), the box selects it.
+ * [controls], ▶ plays it on the sample (with the A/B switch while it plays), the star marks it as a favorite. In the picker, [onPick]
+ * adds it instead.
  */
 @Composable
 private fun LibraryRow(
@@ -459,6 +481,7 @@ private fun LibraryRow(
     onToggleExpanded: () -> Unit,
     selected: Boolean,
     onSelect: (Boolean) -> Unit,
+    onPick: (() -> Unit)?,
     playing: Boolean,
     onPlay: () -> Unit,
     controls: @Composable () -> Unit
@@ -495,7 +518,17 @@ private fun LibraryRow(
                     tint = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Checkbox(checked = selected, onCheckedChange = onSelect)
+            if (onPick != null) {
+                IconButton(onClick = onPick) {
+                    Icon(painterResource(Res.drawable.ic_add), contentDescription = stringResource(Res.string.library_pick, entry.name),
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                IconToggleButton(checked = selected, onCheckedChange = onSelect) {
+                    Icon(painterResource(if (selected) Res.drawable.ic_star else Res.drawable.ic_star_border),
+                        contentDescription = stringResource(Res.string.library_favorite))
+                }
+            }
         }
         if (expanded) Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { controls() }
         HorizontalDivider()

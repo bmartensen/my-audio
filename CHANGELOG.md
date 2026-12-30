@@ -2,6 +2,14 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/index.md).
 
+## 0.14.0
+
+- **Mix while listening:** mute, solo, volume, pan and effects of tracks and the master can be changed during playback. **Undo** and **Redo** work during playback, too.
+- Track and master settings open with a **tap** on the card, as a sheet from the bottom on Android and at the right edge on Windows. Every change applies at once, with **Play**, **Solo** and **Undo** always in view. Metronome and project settings open the same way.
+- **Add effect** opens the whole effect library inside the project, with search and audition. The effects you selected in the library are now your **favorites** and come first.
+- **New track** offers an empty track or an audio file to import.
+- Changes to tracks are calculated faster, because My Audio only processes the tracks that changed.
+
 ## 0.13.2
 
 - Switching **Live** audition directly between effects in the library keeps the audio stream open and switches the effect seamlessly; rapid switching between effects, clip preview and **Live** no longer leaves the audio port blocked.

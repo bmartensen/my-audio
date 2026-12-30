@@ -70,6 +70,12 @@
     </plurals>
     <string name="record_track_empty">Leer</string>
     <string name="record_track_add">Neue Spur</string>
+    <string name="new_track_empty">Leere Spur</string>
+    <string name="new_track_empty_summary">Für die nächste Aufnahme</string>
+    <string name="new_track_audio">Audiodatei</string>
+    <string name="new_track_audio_summary">Von diesem Gerät</string>
+    <string name="import_audio">Audiodatei importieren</string>
+    <string name="track_options">Optionen</string>
     <string name="record_track_monitoring">Mithören</string>
     <string name="live_start">Live</string>
     <string name="live_stop">Live beenden</string>
@@ -170,12 +176,13 @@
     <string name="effect_unavailable_summary">Diese App-Version kennt den Effekt nicht. Er bleibt gespeichert, klingt aber nicht.</string>
     <string name="effect_requires_newer">Benötigt eine neuere Version</string>
     <string name="effect_requires_newer_summary">Eine neuere Version von My Audio hat diesen Effekt hinzugefügt. Er bleibt gespeichert, klingt hier aber nicht. Aktualisiere die App, um ihn zu hören und einzustellen.</string>
-    <string name="effect_choices_empty">Effekte in der Bibliothek auf der Startseite auswählen</string>
     <string name="effect_reset">Standardwerte</string>
     <string name="library_title">Effekt-Bibliothek</string>
     <string name="library_search">Effekte suchen</string>
     <string name="library_filter_all">Alle</string>
-    <string name="library_filter_selected">Ausgewählt</string>
+    <string name="library_filter_selected">Favoriten</string>
+    <string name="library_pick">%1$s hinzufügen</string>
+    <string name="library_favorite">Favorit</string>
     <string name="library_section_own">My Audio</string>
     <string name="library_section_airwindows">Airwindows</string>
     <string name="library_empty">Keine Effekte gefunden</string>
@@ -264,8 +271,6 @@
     <string name="tuner_starting">Mikrofon wird geöffnet…</string>
     <string name="tuner_searching">Ton wird gesucht…</string>
     <string name="project_settings_title">Projekteinstellungen</string>
-    <string name="import_track">Spur importieren</string>
-    <string name="import_track_summary">MP3, OGG oder WAV als neue Spur ab Projektanfang</string>
     <string name="import_track_failed">Die Datei konnte nicht als Spur importiert werden.</string>
     <string name="tuner_summary">Gitarre vor dem Take stimmen</string>
     <string name="notes_scroll">Notizen mitlaufen lassen</string>

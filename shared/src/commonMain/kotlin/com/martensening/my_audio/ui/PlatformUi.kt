@@ -24,3 +24,6 @@ expect fun OnAppBackground(action: () -> Unit)
 
 /** Full-width editor dialog that handles insets and the keyboard itself where the platform has them. */
 expect fun editorDialogProperties(): DialogProperties
+
+/** Whether editors open as a panel at the right edge (desktop) instead of a bottom sheet (phone); see [EditorSheet]. */
+expect val editorsInSidePanel: Boolean

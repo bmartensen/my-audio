@@ -35,11 +35,11 @@ Projects use 48 kHz audio frames. A stereo frame contains both simultaneous chan
 
 Each slot has a stable effect type, parameters and a bypass flag. Bypass preserves values. Track and master chains share the slot model and each allow six entries. Airwindows IDs use stable names rather than catalogue positions. Unknown Airwindows names remain stored but are not rendered by a build that lacks them.
 
-The device-local library selection controls which effects the add dialog offers; it does not remove effects already stored in projects. Signal order is cleanup → normalization → track chain → gain/envelope/pan, then summed tracks → master chain → fixed loudness/limiter. See [TrackProcessing.cpp](../app/src/main/cpp/TrackProcessing.cpp) and [ProjectMix.cpp](../app/src/main/cpp/ProjectMix.cpp).
+The device-local library selection holds the favorites the effect picker lists first; every effect can be added, and projects keep theirs. Signal order is cleanup → normalization → track chain → gain/envelope/pan, then summed tracks → master chain → fixed loudness/limiter. See [TrackProcessing.cpp](../app/src/main/cpp/TrackProcessing.cpp) and [ProjectMix.cpp](../app/src/main/cpp/ProjectMix.cpp).
 
 ## Real-time transport and offline rendering
 
-Expensive track/effect processing prepares audio before playback or overdubbing. The real-time callback handles capture, prepared playback and metronome generation. [EffectPreview.cpp](../app/src/main/cpp/EffectPreview.cpp) uses the same processing for short clips played by a separate looping preview player. A/B bypasses one effect while keeping the rest of the chain. Live monitoring runs the same chain in real time (`LiveChain.cpp`), only for listening: takes stay dry.
+Expensive track/effect processing prepares audio before playback or overdubbing. The real-time callback handles capture, prepared playback and metronome generation. A change of the sound settings while playing renders the mix again in the background; `PlaybackMix.h` hands it to the callback without locks and crossfades to it at the same position, and `RenderCache` keeps processed tracks so only what changed is processed. `ProjectSession` shows a change at once, stores and renders it in the background and always ends with the newest state. [EffectPreview.cpp](../app/src/main/cpp/EffectPreview.cpp) uses the same processing for short clips played by a separate looping preview player. A/B bypasses one effect while keeping the rest of the chain. Live monitoring runs the same chain in real time (`LiveChain.cpp`), only for listening: takes stay dry.
 
 ## Shared musical logic, explicit platform services
 

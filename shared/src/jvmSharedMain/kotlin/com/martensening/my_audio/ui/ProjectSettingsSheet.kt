@@ -5,7 +5,6 @@ import com.martensening.my_audio.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,16 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,66 +30,59 @@ import com.martensening.my_audio.data.NotesScroll
 import com.martensening.my_audio.data.PreRoll
 
 /**
- * The project gear: importing a track, the guitar tuner, auto-scroll of the notes and the silent
+ * The project gear: the guitar tuner, auto-scroll of the notes and the silent
  * pre-roll before a take. Settings apply and are stored at once, also while playing.
  */
 @Composable
-fun ProjectSettingsDialog(
+fun ProjectSettingsSheet(
     notesScroll: NotesScroll,
     preRoll: PreRoll,
-    /** Import and tuner need a stopped transport. */
-    toolsEnabled: Boolean,
-    onImport: () -> Unit,
+    /** The tuner needs a stopped transport. */
+    tunerEnabled: Boolean,
     onTuner: () -> Unit,
     onNotesScroll: (NotesScroll) -> Unit,
     onPreRoll: (PreRoll) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.project_settings_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ToolRow(Res.drawable.ic_import, Res.string.import_track, Res.string.import_track_summary, toolsEnabled, onImport)
-                ToolRow(Res.drawable.ic_tuner, Res.string.project_tuner, Res.string.tuner_summary, toolsEnabled, onTuner)
-                HorizontalDivider()
-                SwitchRow(
-                    title = stringResource(Res.string.notes_scroll),
-                    summary = stringResource(Res.string.notes_scroll_summary),
-                    checked = notesScroll.enabled,
-                    onChecked = { onNotesScroll(notesScroll.copy(enabled = it)) }
-                )
-                Stepper(
-                    value = formatResource(Res.string.notes_scroll_value, notesScroll.secondsPerLine),
-                    enabled = notesScroll.enabled,
-                    lessDescription = stringResource(Res.string.notes_scroll_faster),
-                    moreDescription = stringResource(Res.string.notes_scroll_slower),
-                    canLess = notesScroll.secondsPerLine > NotesScroll.MIN_SECONDS_PER_LINE,
-                    canMore = notesScroll.secondsPerLine < NotesScroll.MAX_SECONDS_PER_LINE,
-                    onLess = { onNotesScroll(notesScroll.copy(secondsPerLine = notesScroll.secondsPerLine - NotesScroll.STEP_SECONDS_PER_LINE)) },
-                    onMore = { onNotesScroll(notesScroll.copy(secondsPerLine = notesScroll.secondsPerLine + NotesScroll.STEP_SECONDS_PER_LINE)) }
-                )
-                HorizontalDivider()
-                SwitchRow(
-                    title = stringResource(Res.string.pre_roll),
-                    summary = stringResource(Res.string.pre_roll_summary),
-                    checked = preRoll.enabled,
-                    onChecked = { onPreRoll(preRoll.copy(enabled = it)) }
-                )
-                Stepper(
-                    value = formatResource(Res.string.pre_roll_value, preRoll.seconds),
-                    enabled = preRoll.enabled,
-                    lessDescription = stringResource(Res.string.pre_roll_shorter),
-                    moreDescription = stringResource(Res.string.pre_roll_longer),
-                    canLess = preRoll.seconds > PreRoll.MIN_SECONDS,
-                    canMore = preRoll.seconds < PreRoll.MAX_SECONDS,
-                    onLess = { onPreRoll(preRoll.copy(seconds = preRoll.seconds - 1)) },
-                    onMore = { onPreRoll(preRoll.copy(seconds = preRoll.seconds + 1)) }
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_done)) } }
-    )
+    EditorSheet(onDismiss = onDismiss, header = { SheetTitle(stringResource(Res.string.project_settings_title)) }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToolRow(Res.drawable.ic_tuner, Res.string.project_tuner, Res.string.tuner_summary, tunerEnabled, onTuner)
+            HorizontalDivider()
+            SwitchRow(
+                title = stringResource(Res.string.notes_scroll),
+                summary = stringResource(Res.string.notes_scroll_summary),
+                checked = notesScroll.enabled,
+                onChecked = { onNotesScroll(notesScroll.copy(enabled = it)) }
+            )
+            Stepper(
+                value = formatResource(Res.string.notes_scroll_value, notesScroll.secondsPerLine),
+                enabled = notesScroll.enabled,
+                lessDescription = stringResource(Res.string.notes_scroll_faster),
+                moreDescription = stringResource(Res.string.notes_scroll_slower),
+                canLess = notesScroll.secondsPerLine > NotesScroll.MIN_SECONDS_PER_LINE,
+                canMore = notesScroll.secondsPerLine < NotesScroll.MAX_SECONDS_PER_LINE,
+                onLess = { onNotesScroll(notesScroll.copy(secondsPerLine = notesScroll.secondsPerLine - NotesScroll.STEP_SECONDS_PER_LINE)) },
+                onMore = { onNotesScroll(notesScroll.copy(secondsPerLine = notesScroll.secondsPerLine + NotesScroll.STEP_SECONDS_PER_LINE)) }
+            )
+            HorizontalDivider()
+            SwitchRow(
+                title = stringResource(Res.string.pre_roll),
+                summary = stringResource(Res.string.pre_roll_summary),
+                checked = preRoll.enabled,
+                onChecked = { onPreRoll(preRoll.copy(enabled = it)) }
+            )
+            Stepper(
+                value = formatResource(Res.string.pre_roll_value, preRoll.seconds),
+                enabled = preRoll.enabled,
+                lessDescription = stringResource(Res.string.pre_roll_shorter),
+                moreDescription = stringResource(Res.string.pre_roll_longer),
+                canLess = preRoll.seconds > PreRoll.MIN_SECONDS,
+                canMore = preRoll.seconds < PreRoll.MAX_SECONDS,
+                onLess = { onPreRoll(preRoll.copy(seconds = preRoll.seconds - 1)) },
+                onMore = { onPreRoll(preRoll.copy(seconds = preRoll.seconds + 1)) }
+            )
+        }
+    }
 }
 
 @Composable

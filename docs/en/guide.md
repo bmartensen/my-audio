@@ -63,7 +63,7 @@ Headphones are always the best choice when overdubbing or monitoring.
 
 <img class="shot" src="{{ '/images/project.png' | relative_url }}" alt="Project view">
 
-At the top are **Back**, the project name, **Undo**, **Notes**, **Share** and **Project settings**. **Undo** reverts any change to the project, including a take or a deleted track, as long as the project is open. **Redo** then appears to its left. Below that:
+At the top are **Back**, the project name, **Undo**, **Notes**, **Share** and **Project settings**. **Undo** reverts any change to the project, including a take or a deleted track, as long as the project is open. It also works during playback. **Redo** then appears to its left. Below that:
 
 - **Calibration notice**, if the selected devices have not been calibrated yet.
 - **Master:** the effects on the whole mix. Tap to open it (see [Master](#master)).
@@ -88,13 +88,14 @@ Each card shows a recording on the shared timeline:
 
 The waveform sits on the project's shared timeline. Its lightly shaded area runs from where the track starts to where it ends, so a moved start is visible too.
 
-A long press on the card opens the [track settings](#track-settings). During playback, tapping a waveform jumps to that position. While stopped, a tap sets the start marker.
+Tapping the card opens the [track settings](#track-settings). During playback, tapping a waveform jumps to that position. While stopped, a tap sets the start marker.
 
 ## The record track
 
-**New track** below the tracks prepares an empty record track for the next take, also in a project without recordings. It shows **Empty** and lets you set up the instrument before recording. The next take goes into this track.
+Under **New track**, choose **Audio file** to import an MP3, Ogg or WAV file as a new track from the project start (mono or stereo), or **Empty track**. An empty record track prepares the next take, also in a project without recordings. It shows **Empty** and lets you set up the instrument before recording. The next take goes into this track.
 
-- **Effects** (wave icon) or long press opens its settings: name, effects, volume and panning.
+- Tapping it opens its settings: name, effects, volume and panning.
+- **Import audio file** below it adds a file as another track.
 - **Mute** on the empty record track means the microphone will not be monitored while recording. Unmuting it shows **Monitoring** on the card, and you hear yourself through its effects while recording (see [Live monitoring](#live-monitoring)).
 
 You can also press **Record** without preparing a track. The new track then starts with the default settings, without effects.
@@ -108,6 +109,8 @@ You can also press **Record** without preparing a track. The new track then star
 - With a USB interface with two inputs, the choice **Input 1**, **Input 2** or **Input 1 and 2 mixed** appears below the time. Recordings are always mono.
 - Some interfaces pass only their first input to My Audio even though they have several, so only that one is recorded. If a recording through another input stays silent, check whether your interface has a “Combine” function that routes the inputs to the first one – often in the manufacturer's software on a computer.
 
+**Mixing while listening:** **Solo**, **Mute** and all settings of tracks and the master can be changed during playback. You hear the change once the mix is calculated again, after a few seconds in long projects.
+
 Recordings are always saved without effects. Effects, volume and envelope only apply during playback and sharing – you can change them any time.
 
 On Android the screen stays on while recording and playing. If you turn it off, both continue in the background with a notification. If My Audio stops unexpectedly, one line names the reason, for example “Stopped: audio devices changed.” It stays until you tap it.
@@ -116,7 +119,9 @@ On Android the screen stays on while recording and playing. If you turn it off, 
 
 <img class="shot" src="{{ '/images/track-settings.png' | relative_url }}" alt="Track settings">
 
-A long press on a track opens its settings in signal order. The **pencil** renames the track. **Duplicate track** next to it asks first and then adds a copy with the same recordings and settings right below. **Done** applies, **Cancel** discards all changes.
+Tapping a track opens its settings in signal order. Every change applies at once. Swipe down or tap beside them to close.
+
+The most important buttons stay at the top: **Play**, the name (tap to rename the track), **S – Solo** and **Undo**. **Duplicate track** at the bottom asks first and then adds a copy with the same recordings and settings right below.
 
 **Input**
 - **Remove metronome** – only for takes recorded with an audible click: removes the recorded click.
@@ -125,7 +130,7 @@ A long press on a track opens its settings in signal order. The **pencil** renam
 - **Timing** – **Offset** moves the track in milliseconds, with **−** and **+** or by typing. **Latency** shows the calibrated compensation. For a track recorded without calibration you enter it yourself or take the current measurement with **Use calibration**.
 
 **Effects** – up to six, processed top to bottom:
-- **Add effect** offers the effects selected in the [library](#effect-library).
+- **Add effect** opens all effects with search and audition, your favorites first. **+** adds the effect with the values you set.
 - **Save preset** stores the current chain under a name, **Load preset** applies a saved chain to any track or the master.
 - **Handle on the left** (two lines): drag to reorder.
 - **Tick:** disables the effect without losing its settings.
@@ -231,7 +236,6 @@ A recorded click can be removed later with **Remove metronome** in the track set
 
 <img class="shot dialog" src="{{ '/images/project-settings.png' | relative_url }}" alt="Project settings">
 
-- **Import track:** an MP3, Ogg or WAV file as a new track from the project start (mono or stereo).
 - **Guitar tuner:** see [Tuner](#tuner).
 - **Scroll notes during playback:** playback and recording start at the top of the notes. After four lines the text scrolls further, at 0.5 to 20 s per line.
 - **Pre-roll before recording:** a silent countdown of 1 to 30 s, so you can get to your instrument.
@@ -294,9 +298,9 @@ When you move to a new Android phone, Android's data transfer takes your project
 
 The library contains **EQ (My Audio)**, **Reverb (My Audio)**, your imported amp models and cabinets and 478 Airwindows effects.
 
-- **Search** by name or description, **filter** by **All**, **Selected** or category.
+- **Search** by name or description, **filter** by **All**, **Favorites** or category.
 - Tap an **effect** to expand it with description and controls. **▶** auditions it right away. When expanded, it offers **Listen** and **Live** with **With / Without**.
-- The **tick** selects an effect for **Add effect** in the tracks.
+- The **star** makes an effect a favorite. Favorites come first under **Add effect** in the tracks.
 - **Effect chains** lists your saved presets. Tap a chain to **Listen**, try **Live**, **Rename** or **Delete** it.
 
 ## Amp models and cabinets
@@ -305,7 +309,7 @@ An amp model is a profile of a real amplifier or pedal, learned with the [Neural
 
 **Amp models and cabinets** in the library brings such profiles (*.nam*) and impulse responses (*.wav*) into the app, for example from [TONE3000](https://www.tone3000.com). Download them in your browser and tap **Import**. You can pick a downloaded ZIP file directly, the app takes every profile and impulse response from it.
 
-- Imported tones are selected right away and offered under **Add effect**, live and during playback.
+- Imported tones are favorites right away and come first under **Add effect**. They work live and during playback.
 - An amp model has **Input** and **Output**, both kinds have **Match level**.
 - **Remove tone** deletes it from this device. Project backups contain the tones they use.
 - Respect the license shown on each tone's page when you publish recordings made with it.
@@ -335,7 +339,7 @@ Every device needs some time for a sound to leave the speaker and arrive back at
 ## Windows
 
 The Windows version has the same functions and layout, operated with mouse and keyboard:
-- A right-click on a track or the **Master** opens its settings, like a long press.
+- Settings of tracks, master, metronome and project open at the right edge. **Esc** or a click beside them closes them.
 - Devices, audio buffer and calibration are in the settings dialog (gear).
 - Projects live in *Documents/My Audio*. ZIP and audio files can also be imported by drag and drop, several at once. Each ZIP becomes a project, and audio files dropped together become one project with a track per file. Save and share open a save dialog.
 - **Ctrl+Z** undoes a change, **Ctrl+Y** redoes it.

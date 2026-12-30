@@ -4,12 +4,15 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <memory>
+#include <thread>
 
 #include "AirwindowsEffects.h"
 #include "AmpCabinet.h"
 #include "BleedRemoval.h"
 #include "Log.h"
 #include "Loudness.h"
+#include "RenderCache.h"
 #include "Tone.h"
 #include "TrackProcessing.h"
 #include "Wav.h"
@@ -260,9 +263,10 @@ void applyMasterStage(std::vector<float> &left, std::vector<float> &right) {
 }
 
 void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
-                      std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+                      std::vector<float> &mixLeft, std::vector<float> &mixRight, RenderCache *cache) {
     const auto renderStart = std::chrono::steady_clock::now();
-    mixTracks(sources, mixLeft, mixRight);
+    mixTracks(sources, mixLeft, mixRight, cache);
+    const auto summed = std::chrono::steady_clock::now();
     // Master chain on the summed mix, then -14 LUFS with a -1 dBFS limiter; quiet projects are lifted by at most 24 dB.
     if (!mixLeft.empty()) {
         bool stereo = true;
@@ -270,40 +274,105 @@ void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector
     }
     applyMasterStage(mixLeft, mixRight);
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - renderStart);
-    MYAUDIO_LOGI(kTag, "Rendered stereo mix of %zu tracks (%.1f s) in %lld ms", sources.size(),
-                 static_cast<double>(mixLeft.size()) / kSampleRate, static_cast<long long>(elapsed.count()));
+    const auto tracks = std::chrono::duration_cast<std::chrono::milliseconds>(summed - renderStart);
+    MYAUDIO_LOGI(kTag, "Rendered stereo mix of %zu tracks (%.1f s) in %lld ms, tracks %lld ms", sources.size(),
+                 static_cast<double>(mixLeft.size()) / kSampleRate, static_cast<long long>(elapsed.count()),
+                 static_cast<long long>(tracks.count()));
 }
 
-void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+namespace {
+
+/** Everything the rendered track depends on; volume, envelope and pan are applied to it afterwards. */
+std::string renderKey(const TrackSource &source) {
+    std::string key = source.path + '\n' + source.referencePath + '\n' + source.cachePath + '\n';
+    const auto append = [&key](const auto &value) { key.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    append(source.offsetFrames);
+    append(source.countInFrames);
+    append(source.shiftFrames);
+    append(source.latencyFrames);
+    append(source.metronomeBpm);
+    append(source.metronomeVolume);
+    append(source.normalizeDb);
+    for (const EffectSlot &slot : source.effects) {
+        append(slot.type);
+        append(slot.parameters.size());
+        for (const float value : slot.parameters) append(value);
+    }
+    return key;
+}
+
+/** Null if the take cannot be read. */
+std::shared_ptr<const RenderedTrack> renderTrack(const TrackSource &source) {
+    auto track = std::make_shared<RenderedTrack>();
+    if (!loadProcessedTake(source, track->left, track->right)) return nullptr;
+    track->stereoInput = !track->right.empty();
+    bool stereo = track->stereoInput;
+    applyEffectChain(source.effects, track->left, track->right, stereo, kSampleRate);
+    if (!stereo) track->right.clear();
+    return track;
+}
+
+void addTrack(const TrackSource &source, const RenderedTrack &track, std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+    const std::vector<float> &left = track.left;
+    // A mono track without stereo effect plays the same signal on both channels.
+    const std::vector<float> &right = track.right.empty() ? track.left : track.right;
+    float panLeft = 1.0f;
+    float panRight = 1.0f;
+    if (track.stereoInput) balanceGains(source.pan, panLeft, panRight);
+    else panGains(source.pan, panLeft, panRight);
+
+    // Frames before project start (the compensated latency) are dropped.
+    const int64_t end = source.offsetFrames + static_cast<int64_t>(left.size());
+    if (end > static_cast<int64_t>(mixLeft.size())) {
+        mixLeft.resize(static_cast<size_t>(std::max<int64_t>(end, 0)), 0.0f);
+        mixRight.resize(mixLeft.size(), 0.0f);
+    }
+    const int64_t first = std::max<int64_t>(0, -source.offsetFrames);
+    size_t segment = 0;
+    for (int64_t index = first; index < static_cast<int64_t>(left.size()); ++index) {
+        const int64_t frame = source.offsetFrames + index;
+        const float gain = source.gain * envelopeGain(source.volumeEnvelope, frame, segment);
+        mixLeft[frame] += gain * panLeft * left[index];
+        mixRight[frame] += gain * panRight * right[index];
+    }
+}
+
+/** Tracks rendered at the same time; leaves cores for the audio callback and the interface. */
+size_t renderThreads() {
+    return std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 1, 4);
+}
+
+}  // namespace
+
+void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &mixLeft, std::vector<float> &mixRight,
+               RenderCache *cache) {
     mixLeft.clear();
     mixRight.clear();
-    std::vector<float> samples;
-    std::vector<float> wetRight;
-    for (const TrackSource &source : sources) {
-        if (!loadProcessedTake(source, samples, wetRight)) continue;
-        const bool stereoInput = !wetRight.empty();
-        bool stereo = stereoInput;
-        applyEffectChain(source.effects, samples, wetRight, stereo, kSampleRate);
-        // A mono track without stereo effect plays the same signal on both channels.
-        const std::vector<float> &right = stereo ? wetRight : samples;
-        float panLeft = 1.0f;
-        float panRight = 1.0f;
-        if (stereoInput) balanceGains(source.pan, panLeft, panRight);
-        else panGains(source.pan, panLeft, panRight);
-
-        // Frames before project start (the compensated latency) are dropped.
-        const int64_t end = source.offsetFrames + static_cast<int64_t>(samples.size());
-        if (end > static_cast<int64_t>(mixLeft.size())) {
-            mixLeft.resize(static_cast<size_t>(std::max<int64_t>(end, 0)), 0.0f);
-            mixRight.resize(mixLeft.size(), 0.0f);
+    std::vector<std::string> keys;
+    if (cache != nullptr) {
+        for (const TrackSource &source : sources) keys.push_back(renderKey(source));
+    }
+    // A few tracks at a time, summed in their order, so the result never depends on the threads.
+    const size_t step = renderThreads();
+    for (size_t begin = 0; begin < sources.size(); begin += step) {
+        const size_t count = std::min(step, sources.size() - begin);
+        std::vector<std::shared_ptr<const RenderedTrack>> tracks(count);
+        std::vector<size_t> missing;
+        for (size_t i = 0; i < count; ++i) {
+            if (cache != nullptr) tracks[i] = cache->find(keys[begin + i]);
+            if (!tracks[i]) missing.push_back(i);
         }
-        const int64_t first = std::max<int64_t>(0, -source.offsetFrames);
-        size_t segment = 0;
-        for (int64_t index = first; index < static_cast<int64_t>(samples.size()); ++index) {
-            const int64_t frame = source.offsetFrames + index;
-            const float gain = source.gain * envelopeGain(source.volumeEnvelope, frame, segment);
-            mixLeft[frame] += gain * panLeft * samples[index];
-            mixRight[frame] += gain * panRight * right[index];
+        std::vector<std::thread> threads;
+        for (size_t m = 1; m < missing.size(); ++m) {
+            threads.emplace_back([&, i = missing[m]] { tracks[i] = renderTrack(sources[begin + i]); });
+        }
+        if (!missing.empty()) tracks[missing[0]] = renderTrack(sources[begin + missing[0]]);
+        for (std::thread &thread : threads) thread.join();
+        for (const size_t i : missing) {
+            if (cache != nullptr && tracks[i]) cache->store(keys[begin + i], tracks[i], keys);
+        }
+        for (size_t i = 0; i < count; ++i) {
+            if (tracks[i]) addTrack(sources[begin + i], *tracks[i], mixLeft, mixRight);
         }
     }
 }

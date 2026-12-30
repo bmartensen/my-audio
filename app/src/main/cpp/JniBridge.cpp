@@ -219,6 +219,11 @@ Java_com_martensening_my_1audio_audio_NativeAudio_setMasterVolume(JNIEnv * /* en
     engine().setMasterVolume(volume);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_releaseRenderedTracks(JNIEnv * /* env */, jobject /* this */) {
+    engine().releaseRenderedTracks();
+}
+
 extern "C" JNIEXPORT jfloat JNICALL
 Java_com_martensening_my_1audio_audio_NativeAudio_takeInputPeak(JNIEnv * /* env */, jobject /* this */) {
     return engine().takeInputPeak();

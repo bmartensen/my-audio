@@ -65,3 +65,5 @@ actual fun NoSuggestionsKeyboard(content: @Composable () -> Unit) {
 }
 
 actual fun editorDialogProperties() = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+
+actual val editorsInSidePanel = false

@@ -44,13 +44,23 @@ DesktopEngine &DesktopEngine::instance() {
 }
 
 bool DesktopEngine::setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
-    std::lock_guard<std::mutex> guard(mLock);
-    if (mDevice != nullptr) return false;
-    std::vector<float> left;
-    std::vector<float> right;
-    renderProjectMix(sources, master, left, right);
-    mMixLeft = std::move(left);
-    mMixRight = std::move(right);
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording) return false;
+    }
+    // Without the lock: a running playback stays controllable (stop, seek) while the new mix renders.
+    auto mix = std::make_unique<StereoMix>();
+    renderProjectMix(sources, master, mix->left, mix->right, &mRenderCache);
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording) return false;
+        if (mDevice == nullptr || mMonitorOnly) {
+            mMix.set(std::move(mix));
+            return true;
+        }
+        mMix.replace(std::move(mix));
+    }
+    mMix.awaitHandover();
     return true;
 }
 
@@ -80,6 +90,8 @@ void DesktopEngine::seekPlayback(int64_t frame) {
 std::vector<float> DesktopEngine::renderPlayback() {
     std::lock_guard<std::mutex> guard(mLock);
     if (mDevice != nullptr) return {};
+    mMix.settle();
+    GlidingGain unity;
     const auto frames = static_cast<size_t>(mixFrames());
     std::vector<float> output(frames * kChannels);
     const int64_t savedPosition = mPosition.load();
@@ -88,7 +100,7 @@ std::vector<float> DesktopEngine::renderPlayback() {
     for (size_t start = 0; start < frames; start += kChunk) {
         const int chunk = static_cast<int>(std::min<size_t>(kChunk, frames - start));
         // Shared mixes keep their level; the master volume only sets how loud Play is.
-        mix(output.data() + start * kChannels, kChannels, chunk, 1.0f, nullptr);
+        mix(output.data() + start * kChannels, kChannels, chunk, unity, 1.0f, nullptr);
     }
     mPosition = savedPosition;
     return output;
@@ -139,9 +151,11 @@ void DesktopEngine::closeInactiveMonitor() {
 bool DesktopEngine::startPlayback(int64_t startFrame, int /* outputDeviceId */, bool /* bluetooth */) {
     std::lock_guard<std::mutex> guard(mLock);
     closeInactiveMonitor();
-    if (mDevice != nullptr || mMixLeft.empty()) return false;
+    if (mDevice == nullptr) mMix.settle();
+    if (mDevice != nullptr || mixFrames() == 0) return false;
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
+    mPlaybackGain.reset(mMasterVolume.load(std::memory_order_relaxed));
     mRecording = false;
     mDeviceLost = false;
     if (!openDevice(false)) return false;
@@ -161,6 +175,8 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
     std::lock_guard<std::mutex> guard(mLock);
     closeInactiveMonitor();
     if (mDevice != nullptr) return false;
+    mMix.settle();
+    mPlaybackGain.reset(mMasterVolume.load(std::memory_order_relaxed));
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
     mSeekRequest = -1;
     mInputPeak = 0.0f;
@@ -169,7 +185,7 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
     if (!mWav.open(path, kSampleRate)) return false;
     mFifo = std::make_unique<SpscFifo>(static_cast<size_t>(kFifoSeconds * kSampleRate));
     mReferenceFifo.reset();
-    if (!referencePath.empty() && !mMixLeft.empty() && mReferenceWav.open(referencePath, kSampleRate)) {
+    if (!referencePath.empty() && mixFrames() > 0 && mReferenceWav.open(referencePath, kSampleRate)) {
         mReferenceFifo = std::make_unique<SpscFifo>(static_cast<size_t>(kFifoSeconds * kSampleRate));
         mReferenceScratch.assign(kScratchFrames, 0.0f);
     }
@@ -273,7 +289,7 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
         return;
     }
     if (input == nullptr) {
-        mix(output, kChannels, static_cast<int>(frames), mMasterVolume.load(std::memory_order_relaxed), nullptr);
+        mix(output, kChannels, static_cast<int>(frames), mPlaybackGain, mMasterVolume.load(std::memory_order_relaxed), nullptr);
         if (mPosition.load(std::memory_order_relaxed) >= mixFrames()) mActive.store(false, std::memory_order_relaxed);
         return;
     }
@@ -294,7 +310,7 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
     } else {
         const bool captureReference = mReferenceFifo != nullptr && frames <= mReferenceScratch.size();
         // The reference is the playback alone: captured before the monitored microphone is added.
-        mix(output, kChannels, static_cast<int>(frames), mMasterVolume.load(std::memory_order_relaxed),
+        mix(output, kChannels, static_cast<int>(frames), mPlaybackGain, mMasterVolume.load(std::memory_order_relaxed),
             captureReference ? mReferenceScratch.data() : nullptr);
         if (captureReference && !mReferenceFifo->write(mReferenceScratch.data(), frames)) {
             mDroppedFrames.fetch_add(frames, std::memory_order_relaxed);
@@ -310,18 +326,22 @@ void DesktopEngine::process(float *output, const float *input, uint32_t frames) 
 }
 
 // Same rendering as MultitrackEngine::mix on Android: mix and the click.
-void DesktopEngine::mix(float *output, int channels, int numFrames, float volume, float *mixOnly) {
+void DesktopEngine::mix(float *output, int channels, int numFrames, GlidingGain &gain, float volumeTarget, float *mixOnly) {
     const int64_t seek = mSeekRequest.exchange(-1, std::memory_order_relaxed);
     int64_t position = seek >= 0 ? seek : mPosition.load(std::memory_order_relaxed);
-    const int64_t length = mixFrames();
     const bool metronome = mMetronomeEnabled.load(std::memory_order_relaxed);
     const ClickGrid grid(mMetronomeBpm.load(std::memory_order_relaxed), kSampleRate);
     const float metronomeGain = mMetronomeGain.load(std::memory_order_relaxed);
+    mMix.beginBlock();
+    gain.begin(volumeTarget, numFrames);
     for (int frame = 0; frame < numFrames; ++frame) {
         const int64_t projectFrame = position++;
-        const bool inMix = projectFrame >= 0 && projectFrame < length;
-        float left = inMix ? volume * mMixLeft[projectFrame] : 0.0f;
-        float right = inMix ? volume * mMixRight[projectFrame] : 0.0f;
+        float left;
+        float right;
+        mMix.sample(projectFrame, left, right);
+        const float volume = gain.next();
+        left *= volume;
+        right *= volume;
         if (mixOnly != nullptr) mixOnly[frame] = 0.5f * (left + right);
         if (metronome) {
             const int64_t beat = grid.beatAt(projectFrame);
@@ -337,6 +357,8 @@ void DesktopEngine::mix(float *output, int channels, int numFrames, float volume
         out[0] = left;
         out[1] = right;
     }
+    gain.end();
+    mMix.endBlock();
     mPosition.store(position, std::memory_order_relaxed);
 }
 

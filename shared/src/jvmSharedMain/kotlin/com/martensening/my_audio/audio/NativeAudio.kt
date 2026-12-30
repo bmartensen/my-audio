@@ -23,8 +23,8 @@ object NativeAudio {
                                        inputChannel: Int): DoubleArray
 
     /**
-     * Loads mono/stereo 16-bit WAV tracks and renders the mix with their processing; fails while a stream
-     * is running. Per track, [paths] holds take, reference and clean-cache path ("" = none),
+     * Loads mono/stereo 16-bit WAV tracks and renders the mix with their processing. A running playback crossfades to
+     * it; fails during a take. Per track, [paths] holds take, reference and clean-cache path ("" = none),
      * [frames] offset and count-in frames, [parameters] five values: gain, metronome bpm (0 = keep click),
      * metronome volume, normalisation target dB (NaN = off), pan; [chains] the encoded effect chain
      * (see `AudioEngine.encodeChain`). [master] is the encoded chain on the whole mix.
@@ -94,6 +94,9 @@ object NativeAudio {
 
     /** Playback level of the mix (linear); the click, the monitored input and rendered mixes keep theirs. */
     external fun setMasterVolume(volume: Float)
+
+    /** Frees the rendered tracks the engine keeps to render the next change faster. */
+    external fun releaseRenderedTracks()
 
     /** Exactly what playback would output (mix plus audible click); empty while a stream runs. */
     external fun renderedMix(): FloatArray

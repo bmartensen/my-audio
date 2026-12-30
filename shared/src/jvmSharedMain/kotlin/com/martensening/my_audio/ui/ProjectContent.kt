@@ -1,13 +1,10 @@
 package com.martensening.my_audio.ui
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import com.martensening.my_audio.data.ToneLibrary
 import com.martensening.my_audio.resources.Res
 import com.martensening.my_audio.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -62,7 +59,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -268,6 +264,7 @@ fun ProjectContent(
                         onEditMaster = { editingMaster = true },
                         onEnvelope = { envelopeTrack = it.id },
                         onSeek = viewModel::seekTo,
+                        onImport = onImportTrack,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -295,16 +292,12 @@ fun ProjectContent(
         NotesEditor(project.notes, project.notesTextSize, onSave = viewModel::saveNotes, onDismiss = { editingNotes = false })
     }
     if (editingSettings && project != null) {
-        val toolsEnabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
+        val tunerEnabled = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
             !state.exporting && !state.importing && !state.tunerBusy
-        ProjectSettingsDialog(
+        ProjectSettingsSheet(
             notesScroll = project.notesScroll,
             preRoll = project.preRoll,
-            toolsEnabled = toolsEnabled,
-            onImport = {
-                editingSettings = false
-                onImportTrack()
-            },
+            tunerEnabled = tunerEnabled,
             onTuner = {
                 editingSettings = false
                 requestTuner()
@@ -327,46 +320,68 @@ fun ProjectContent(
             onCancel = { monitorWarning = null }
         )
     }
-    val librarySelection by viewModel.effectLibrary.selection.collectAsState()
-    val tones by remember { ToneLibrary.current?.tones ?: MutableStateFlow(emptyList()) }.collectAsState()
-    val effectChoices = remember(librarySelection, tones) { EffectChoice.of(librarySelection, tones) }
-    project?.tracks?.firstOrNull { it.id == editingTrack }?.let { track ->
-        TrackSettingsDialog(
+    val editorTransport = EditorTransport(
+        playing = state.mode == TransportMode.Playing,
+        onPlay = viewModel::togglePlayback.takeIf { project?.tracks?.isNotEmpty() == true },
+        playEnabled = !state.preparingTransport && !state.finishingTransport &&
+            (state.mode == TransportMode.Playing || (state.mode == TransportMode.Idle && project?.audibleTracks?.isNotEmpty() == true)),
+        canUndo = state.canUndo && state.adjustable,
+        canRedo = state.canRedo,
+        onUndo = viewModel::undo,
+        onRedo = viewModel::redo
+    )
+    // Undo may take the edited track away; its editor then stays closed when Redo brings it back.
+    val editedTrack = project?.tracks?.firstOrNull { it.id == editingTrack }
+    LaunchedEffect(editingTrack, editedTrack == null) { if (project != null && editedTrack == null) editingTrack = null }
+    editedTrack?.let { track ->
+        TrackEditor(
             track = track,
-            choices = effectChoices,
-            onSave = viewModel::setTrackSettings,
-            onDuplicate = viewModel::duplicateTrack,
-            calibratedLatencyFrames = state.latencyFrames,
+            onEdit = { change -> viewModel.editTrack(track.id, change) },
+            onSolo = { viewModel.setSolo(track, !track.solo) },
             onDismiss = { editingTrack = null },
+            transport = editorTransport,
+            library = viewModel.effectLibrary,
+            revision = state.historyRevision,
             auditionSource = remember(track.id) { viewModel.trackAuditionSource(track.id) },
+            calibratedLatencyFrames = state.latencyFrames,
+            onDuplicate = { viewModel.duplicateTrack(track) },
+            duplicateEnabled = state.mode == TransportMode.Idle && state.adjustable,
             presets = viewModel.chainPresets
         )
     }
-    if (editingRecordTrack && project != null) {
-        val record = project.nextTake
+    LaunchedEffect(project?.recordTrack == null) { if (project != null && project.recordTrack == null) editingRecordTrack = false }
+    project?.recordTrack?.takeIf { editingRecordTrack }?.let { record ->
         val defaultName = formatResource(Res.string.track_default_name, project.nextTrackNumber)
-        // The track dialog edits the empty record track like a take without audio: no clean-up rows apply.
-        TrackSettingsDialog(
+        // The track editor edits the empty record track like a take without audio: no clean-up rows apply.
+        TrackEditor(
             track = record.asTrack(defaultName),
-            choices = effectChoices,
-            onSave = { edited -> viewModel.setRecordTrackSettings(record.withSettingsOf(edited, defaultName)) },
+            onEdit = { change -> viewModel.editRecordTrack { it.withSettingsOf(change(it.asTrack(defaultName)), defaultName) } },
+            onSolo = { viewModel.setRecordTrackSolo(!record.solo) },
             onDismiss = { editingRecordTrack = false },
+            transport = editorTransport,
+            library = viewModel.effectLibrary,
+            revision = state.historyRevision,
+            auditionSource = remember { viewModel.recordTrackAuditionSource() },
             presets = viewModel.chainPresets
         )
     }
     if (editingMaster && project != null) {
-        MasterSettingsDialog(
+        MasterEditor(
             chain = project.masterChain,
             volume = project.masterVolume,
-            choices = effectChoices,
-            onSave = { chain, volume -> viewModel.setMaster(chain, volume) },
+            onChain = viewModel::setMasterChain,
+            onVolume = viewModel::setMasterVolume,
             onDismiss = { editingMaster = false },
+            transport = editorTransport,
+            library = viewModel.effectLibrary,
+            revision = state.historyRevision,
             auditionSource = remember { viewModel.masterAuditionSource() },
             presets = viewModel.chainPresets
         )
     }
     if (editingMetronome && project != null) {
-        MetronomeDialog(
+        MetronomeSheet(
+
             metronome = project.metronome,
             onChange = viewModel::setMetronome,
             onDismiss = {
@@ -395,12 +410,15 @@ private fun TrackList(
     onEditMaster: () -> Unit,
     onEnvelope: (Track) -> Unit,
     onSeek: (Long) -> Unit,
+    onImport: () -> Unit,
     modifier: Modifier
 ) {
     // A prepared empty track receives the next take; without one, the last take offers the retake deletion.
     val emptyRecordTrack = project.recordTrack != null
     val lastTake = project.tracks.lastOrNull()?.takeUnless { emptyRecordTrack }
     val editable = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport && !state.exporting
+    // Sound settings also change while playing; adding and removing tracks needs a stopped transport.
+    val adjustable = state.adjustable
     // A tap on the timeline seeks while playing and sets the start marker while stopped.
     val seek = onSeek.takeIf { state.mode == TransportMode.Playing || editable }
     // Shown whenever nothing plays or records, also while the mix is rendered after a change.
@@ -422,7 +440,7 @@ private fun TrackList(
         val playhead = state.positionFrames.takeIf { state.mode == TransportMode.Playing }
         // Warning, master, tracks: the master stays in view however many tracks follow.
         if (project.tracks.isNotEmpty() && state.mode != TransportMode.Recording && state.preRollMillis == null) {
-            item(key = "master") { MasterCard(project.masterChain, project.masterVolume, editable, onEditMaster) }
+            item(key = "master") { MasterCard(project.masterChain, project.masterVolume, adjustable, onEditMaster) }
         }
         items(project.tracks, key = { it.id }) { track ->
             TrackCard(
@@ -432,6 +450,7 @@ private fun TrackList(
                 playheadFrames = playhead,
                 markerFrames = marker,
                 editable = editable,
+                adjustable = adjustable,
                 onToggleMute = { onToggleMute(track) },
                 onToggleSolo = { onToggleSolo(track) },
                 // Only the record track loses just its recording; older tracks are deleted as a whole.
@@ -451,18 +470,61 @@ private fun TrackList(
                 RecordTrackCard(
                     project = project,
                     editable = editable,
+                    adjustable = adjustable,
                     onToggleMute = onRecordTrackMute,
                     onToggleSolo = onRecordTrackSolo,
                     onDelete = onRecordTrackDelete,
                     onEdit = onRecordTrackEdit
                 )
             }
+            item(key = "importTrack") {
+                AddItemButton(stringResource(Res.string.import_audio), onImport, enabled = editable && !state.importing,
+                    icon = Res.drawable.ic_import)
+            }
         } else {
-            item(key = "addTrack") {
-                AddItemButton(stringResource(Res.string.record_track_add), onAddEmptyTrack, enabled = editable)
+            item(key = "addTrack") { NewTrackButton(enabled = editable && !state.importing, onAddEmptyTrack, onImport) }
+        }
+    }
+}
+
+/** "New track": an empty one to prepare the next take, or an audio file. */
+@Composable
+private fun NewTrackButton(enabled: Boolean, onEmpty: () -> Unit, onImport: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        AddItemButton(stringResource(Res.string.record_track_add), onClick = { expanded = true }, enabled = enabled)
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            MenuChoice(Res.string.new_track_empty, Res.string.new_track_empty_summary, icon = Res.drawable.ic_mic) {
+                expanded = false
+                onEmpty()
+            }
+            MenuChoice(Res.string.new_track_audio, Res.string.new_track_audio_summary, icon = Res.drawable.ic_import) {
+                expanded = false
+                onImport()
             }
         }
     }
+}
+
+/** Menu entry with a short line below its title. */
+@Composable
+private fun MenuChoice(title: StringResource, summary: StringResource, enabled: Boolean = true, icon: DrawableResource? = null,
+                       onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(stringResource(title))
+                Text(
+                    stringResource(summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        leadingIcon = icon?.let { { Icon(painterResource(it), contentDescription = null) } },
+        enabled = enabled,
+        onClick = onClick
+    )
 }
 
 /** Name the empty record track shows and a take into it gets. */
@@ -486,13 +548,14 @@ private fun RecordTrack.withSettingsOf(edited: Track, defaultName: String) = cop
 private const val RECORD_TRACK_ID = -1L
 
 /**
- * The empty record track at the end: the next take goes here with its settings. A long press opens them; the
+ * The empty record track at the end: the next take goes here with its settings. A tap opens them; the
  * trash removes the empty track and its settings (undoable), including at defaults.
  */
 @Composable
 private fun RecordTrackCard(
     project: Project,
     editable: Boolean,
+    adjustable: Boolean,
     onToggleMute: () -> Unit,
     onToggleSolo: () -> Unit,
     onDelete: () -> Unit,
@@ -503,8 +566,9 @@ private fun RecordTrackCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .clip(PanelShape)
-            .onSecondaryClick(editable, onEdit)
-            .combinedClickable(enabled = editable, onClick = {}, onLongClick = onEdit)
+            .onSecondaryClick(adjustable, onEdit)
+            .combinedClickable(enabled = adjustable, onClickLabel = stringResource(Res.string.track_options), onClick = onEdit,
+                onLongClick = onEdit)
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -515,7 +579,7 @@ private fun RecordTrackCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onEdit, enabled = editable) {
+                IconButton(onClick = onEdit, enabled = adjustable) {
                     Icon(painterResource(Res.drawable.ic_graphic_eq), contentDescription = stringResource(Res.string.track_effects),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -523,14 +587,14 @@ private fun RecordTrackCard(
                     checked = record.solo,
                     icon = Res.drawable.ic_solo,
                     description = if (record.solo) Res.string.track_unsolo else Res.string.track_solo,
-                    enabled = editable,
+                    enabled = adjustable,
                     onToggle = onToggleSolo
                 )
                 TrackToggle(
                     checked = record.muted,
                     icon = if (record.muted) Res.drawable.ic_volume_off else Res.drawable.ic_volume_up,
                     description = if (record.muted) Res.string.track_unmute else Res.string.track_mute,
-                    enabled = editable,
+                    enabled = adjustable,
                     onToggle = onToggleMute
                 )
                 IconButton(onClick = onDelete, enabled = editable) {
@@ -657,7 +721,10 @@ private fun TrackCard(
     peaks: FloatArray?,
     playheadFrames: Long?,
     markerFrames: Long?,
+    /** Adding, removing and the envelope: only while stopped. */
     editable: Boolean,
+    /** Sound settings: also while playing. */
+    adjustable: Boolean,
     onToggleMute: () -> Unit,
     onToggleSolo: () -> Unit,
     onDelete: () -> Unit,
@@ -668,10 +735,11 @@ private fun TrackCard(
 ) {
     PanelCard(
         modifier = Modifier
-            // Long press, or a right-click with a mouse, opens volume and effects of the track.
+            // A tap opens the options of the track; long press and right-click work as well.
             .clip(PanelShape)
-            .onSecondaryClick(editable, onEdit)
-            .combinedClickable(enabled = editable, onClick = {}, onLongClick = onEdit)
+            .onSecondaryClick(adjustable, onEdit)
+            .combinedClickable(enabled = adjustable, onClickLabel = stringResource(Res.string.track_options), onClick = onEdit,
+                onLongClick = onEdit)
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -703,14 +771,14 @@ private fun TrackCard(
                     checked = track.solo,
                     icon = Res.drawable.ic_solo,
                     description = if (track.solo) Res.string.track_unsolo else Res.string.track_solo,
-                    enabled = editable,
+                    enabled = adjustable,
                     onToggle = onToggleSolo
                 )
                 TrackToggle(
                     checked = track.muted,
                     icon = if (track.muted) Res.drawable.ic_volume_off else Res.drawable.ic_volume_up,
                     description = if (track.muted) Res.string.track_unmute else Res.string.track_mute,
-                    enabled = editable,
+                    enabled = adjustable,
                     onToggle = onToggleMute
                 )
                 IconButton(onClick = onDelete, enabled = editable) {
@@ -739,7 +807,7 @@ private fun TrackCard(
                 color = if (project.isAudible(track)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 onSeek = onSeek,
                 // A long press on the waveform opens the options like on the rest of the card, without moving the marker.
-                onLongPress = onEdit.takeIf { editable },
+                onLongPress = onEdit.takeIf { adjustable },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = 8.dp)
@@ -810,20 +878,18 @@ private fun MasterCard(chain: List<EffectSlot>, volume: Float, editable: Boolean
 }
 
 /**
- * Undo, and Redo once something was undone: every change to the project while it is open. Disabled while the
- * transport runs or an export or import is busy.
+ * Undo, and Redo once something was undone: every change to the project while it is open. Disabled around
+ * a take and while an export or import is busy.
  */
 @Composable
 private fun UndoButtons(state: ProjectUiState, onUndo: () -> Unit, onRedo: () -> Unit) {
-    val idle = state.mode == TransportMode.Idle && !state.preparingTransport && !state.finishingTransport &&
-        !state.exporting && !state.importing
     // Redo appears to the left, so Undo keeps its place and quick repeated taps never hit Redo.
     if (state.canRedo) {
-        IconButton(onClick = onRedo, enabled = idle) {
+        IconButton(onClick = onRedo, enabled = state.adjustable) {
             Icon(painterResource(Res.drawable.ic_redo), contentDescription = stringResource(Res.string.action_redo))
         }
     }
-    IconButton(onClick = onUndo, enabled = idle && state.canUndo) {
+    IconButton(onClick = onUndo, enabled = state.adjustable && state.canUndo) {
         Icon(painterResource(Res.drawable.ic_undo), contentDescription = stringResource(Res.string.action_undo))
     }
 }
@@ -851,28 +917,15 @@ private fun ShareMenu(enabled: Boolean, exporting: Boolean, mixAvailable: Boolea
                 Triple(ProjectArchive.Kind.Backup, Res.string.share_backup, Res.string.share_backup_summary),
                 Triple(ProjectArchive.Kind.SoundCraft, Res.string.share_soundcraft, Res.string.share_soundcraft_summary)
             ).forEach { (kind, title, summary) ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(stringResource(title))
-                            Text(
-                                stringResource(summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    enabled = when (kind) {
+                MenuChoice(title, summary, enabled = when (kind) {
                         ProjectArchive.Kind.Mix, ProjectArchive.Kind.Mp3 -> mixAvailable
                         ProjectArchive.Kind.Stems -> stemsAvailable
                         ProjectArchive.Kind.Backup -> true
                         ProjectArchive.Kind.SoundCraft -> stemsAvailable
-                    },
-                    onClick = {
-                        expanded = false
-                        onShare(kind)
-                    }
-                )
+                }) {
+                    expanded = false
+                    onShare(kind)
+                }
             }
         }
     }
@@ -884,7 +937,7 @@ private fun ShareMenu(enabled: Boolean, exporting: Boolean, mixAvailable: Boolea
  * buttons, because that is exactly when it matters which tracks sound.
  */
 @Composable
-private fun TrackToggle(
+internal fun TrackToggle(
     checked: Boolean,
     icon: DrawableResource,
     description: StringResource,

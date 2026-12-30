@@ -12,7 +12,9 @@
 
 #include "InputChannel.h"
 #include "LiveChain.h"
+#include "PlaybackMix.h"
 #include "ProjectMix.h"
+#include "RenderCache.h"
 #include "Wav.h"
 #include "VolumeEnvelope.h"
 #include "StreamPath.h"
@@ -27,7 +29,7 @@ namespace myaudio {
  *
  * The mix is rendered offline by setTracks(), so per-track processing (gain now, effects such
  * as reverb later) never runs in the real-time callback and never modifies the WAV files.
- * All public methods are serialised; the mix only changes while no stream is running.
+ * All public methods are serialised. A mix rendered while playback runs is crossfaded in; during a take it never changes.
  */
 class MultitrackEngine : public oboe::FullDuplexStream, public oboe::AudioStreamErrorCallback {
 public:
@@ -35,8 +37,10 @@ public:
 
     static MultitrackEngine &instance();
 
-    /** Loads the tracks and renders the project mix; blocks, call from a background thread. */
+    /** Renders the project mix; blocks, call from a background thread. A running playback crossfades to it, a take refuses it. */
     bool setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+    /** Frees the rendered tracks kept for the next render; the mix itself stays. */
+    void releaseRenderedTracks() { mRenderCache.clear(); }
     /**
      * Writes each take as a mono WAV from project frame 0 to [projectFrames]: click and bleed
      * removed, latency compensated, without effects, volume or pan. Blocks; fails while streaming.
@@ -115,7 +119,7 @@ private:
     void probe(const float *input, int numInputFrames, int numOutputFrames);
     void logStreams(const char *when);
     /** Renders the output; [mixOnly] (optional) receives the mix without the click. */
-    void mix(float *output, int channels, int numFrames, float volume, float *mixOnly = nullptr);
+    void mix(float *output, int channels, int numFrames, GlidingGain &gain, float volumeTarget, float *mixOnly = nullptr);
     void writerLoop();
     void closeStreams();
     /** Closes a dead live-monitoring stream (e.g. after a disconnect callback) so a new transport is never blocked. */
@@ -134,10 +138,10 @@ private:
     int mStartOutputXruns = 0;
     int mStartInputXruns = 0;
     int mLastStartError = kTransportStartOk;
-    // Rendered stereo project mix after the master stage, index = project frame.
-    std::vector<float> mMixLeft;
-    std::vector<float> mMixRight;
-    int64_t mixFrames() const { return static_cast<int64_t>(mMixLeft.size()); }
+    PlaybackMix mMix;
+    RenderCache mRenderCache{RenderCache::deviceBudget()};
+    GlidingGain mPlaybackGain;  // audio thread while a stream runs
+    int64_t mixFrames() const { return mMix.frames(); }
     PlaybackCallback mPlaybackCallback;
     std::shared_ptr<oboe::AudioStream> mOutput;
     std::shared_ptr<oboe::AudioStream> mInput;

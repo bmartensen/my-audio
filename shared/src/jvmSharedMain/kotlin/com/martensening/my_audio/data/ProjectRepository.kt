@@ -115,6 +115,20 @@ class ProjectRepository(root: File) {
     @Synchronized
     fun setMetronome(projectId: Long, metronome: Metronome): Project? = update(projectId) { it.copy(metronome = metronome) }
 
+    /**
+     * Stores the sound settings of [edited]: its tracks, the record track and the master. Only tracks the project
+     * still has are written, and everything else (notes, metronome, further tracks) stays as it is stored.
+     */
+    @Synchronized
+    fun saveSettings(edited: Project): Project? = update(edited.id) { project ->
+        project.copy(
+            tracks = project.tracks.map { track -> edited.tracks.firstOrNull { it.id == track.id } ?: track },
+            recordTrack = edited.recordTrack,
+            masterChain = edited.masterChain,
+            masterVolume = edited.masterVolume
+        )
+    }
+
     @Synchronized
     fun updateTrack(projectId: Long, track: Track): Project? = update(projectId) { project ->
         project.copy(tracks = project.tracks.map { if (it.id == track.id) track else it })
@@ -129,11 +143,6 @@ class ProjectRepository(root: File) {
         if (load(project.id) == null) return null
         save(project)
         return project
-    }
-
-    @Synchronized
-    fun setMaster(projectId: Long, chain: List<EffectSlot>, volume: Float): Project? = update(projectId) {
-        it.copy(masterChain = chain.take(EffectSlot.MAX_PER_CHAIN), masterVolume = volume.coerceIn(0f, Project.MAX_VOLUME))
     }
 
     @Synchronized
@@ -335,6 +344,20 @@ class ProjectRepository(root: File) {
     /** Cleaned take (click and bleed removed); the version invalidates caches when the algorithms change. */
     fun cleanCacheFile(projectId: Long, track: Track) =
         File(tracksDir(projectId), "${File(track.fileName).nameWithoutExtension}.clean-v$CLEAN_CACHE_VERSION.wav")
+
+    /**
+     * After rendering [rendered]: removes cleaned takes made for a latency that was changed in the meantime, so the
+     * next render cleans them again.
+     */
+    fun dropOutdatedCaches(rendered: Project) {
+        val cleaned = rendered.tracks.filter { it.effects.removeBleed && it.referenceFileName != null }
+        if (cleaned.isEmpty()) return
+        val stored = load(rendered.id) ?: return
+        for (track in cleaned) {
+            val current = stored.tracks.firstOrNull { it.id == track.id } ?: continue
+            if (current.latency != track.latency) cleanCacheFile(rendered.id, track).delete()
+        }
+    }
 
     private fun tracksDir(projectId: Long) = File(projectDir(projectId), TRACKS_DIR)
 

@@ -44,6 +44,7 @@ add_library(myaudio SHARED
         ${SHARED_DIR}/EffectPreview.cpp
         ${SHARED_DIR}/LiveChain.cpp
         ${SHARED_DIR}/ProjectMix.cpp
+        ${SHARED_DIR}/RenderCache.cpp
         ${SHARED_DIR}/TrackProcessing.cpp
         ${SHARED_DIR}/Wav.cpp
         DesktopCalibration.cpp

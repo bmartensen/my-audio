@@ -9,6 +9,8 @@
 
 namespace myaudio {
 
+class RenderCache;
+
 /** Fixed engine and project sample rate. */
 constexpr int kProjectSampleRate = 48000;
 
@@ -73,10 +75,11 @@ void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &
 /**
  * Offline part of the engine, shared by Android and desktop: renders the stereo project mix with
  * the [master] chain and the fixed loudness stage into [left]/[right] (index = project frame).
- * Unreadable tracks are skipped.
+ * Unreadable tracks are skipped. With a [cache], tracks rendered before are reused.
  */
 void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
-                      std::vector<float> &left, std::vector<float> &right);
+                      std::vector<float> &left, std::vector<float> &right,
+                      RenderCache *cache = nullptr);
 
 /**
  * A take as the mix starts from it: click and bleed removed, silent before project frame 0 and
@@ -85,7 +88,8 @@ void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector
 bool loadProcessedTake(const TrackSource &source, std::vector<float> &left, std::vector<float> &right);
 
 /** The sum of [sources] with their effects, volume and pan, before the master chain (index = project frame). */
-void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &left, std::vector<float> &right);
+void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &left, std::vector<float> &right,
+               RenderCache *cache = nullptr);
 
 /** The fixed stage after the master chain: -14 LUFS with a -1 dBFS limiter. */
 void applyMasterStage(std::vector<float> &left, std::vector<float> &right);
