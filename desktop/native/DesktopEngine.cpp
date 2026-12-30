@@ -43,17 +43,37 @@ DesktopEngine &DesktopEngine::instance() {
     return engine;
 }
 
-bool DesktopEngine::setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
+bool DesktopEngine::setTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
     {
         std::lock_guard<std::mutex> guard(mLock);
         if (mRecording) return false;
     }
     // Without the lock: a running playback stays controllable (stop, seek) while the new mix renders.
-    auto mix = std::make_unique<StereoMix>();
-    renderProjectMix(sources, master, mix->left, mix->right, &mRenderCache);
+    return play(version, true, mLoader.render(version, sources, master));
+}
+
+bool DesktopEngine::streamTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
+                        int64_t startFrame) {
+    bool playing;
     {
         std::lock_guard<std::mutex> guard(mLock);
-        if (mRecording) return false;
+        if (mRecording || mLoader.outdated(version)) return false;
+        if (mCompleteVersion == version) return true;
+        playing = mDevice != nullptr && !mMonitorOnly;
+        if (playing) startFrame = mPosition.load(std::memory_order_relaxed);
+        else mPosition = startFrame;
+    }
+    return play(version, false, mLoader.stream(sources, master, startFrame, playing, mPosition));
+}
+
+bool DesktopEngine::play(int64_t version, bool complete, std::unique_ptr<MixSource> mix) {
+    if (!mix) return false;
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording || mLoader.outdated(version)) return false;
+        // The complete mix was faster than its stream.
+        if (!complete && mCompleteVersion == version) return true;
+        mCompleteVersion = complete ? version : -1;
         if (mDevice == nullptr || mMonitorOnly) {
             mMix.set(std::move(mix));
             return true;
@@ -91,6 +111,7 @@ std::vector<float> DesktopEngine::renderPlayback() {
     std::lock_guard<std::mutex> guard(mLock);
     if (mDevice != nullptr) return {};
     mMix.settle();
+    if (mMix.streaming()) return {};
     GlidingGain unity;
     const auto frames = static_cast<size_t>(mixFrames());
     std::vector<float> output(frames * kChannels);
@@ -141,6 +162,12 @@ void DesktopEngine::closeDevice() {
     mDevice = nullptr;
 }
 
+// A stopped stream would keep computing; the next Play starts a new one where it begins.
+void DesktopEngine::dropStream() {
+    mMix.settle();
+    if (mMix.streaming()) mMix.set(nullptr);
+}
+
 void DesktopEngine::closeInactiveMonitor() {
     if (mDevice != nullptr && mMonitorOnly && !mActive.load(std::memory_order_relaxed)) {
         closeDevice();
@@ -176,6 +203,8 @@ bool DesktopEngine::startRecording(const std::string &path, const std::string &r
     closeInactiveMonitor();
     if (mDevice != nullptr) return false;
     mMix.settle();
+    // A gap in a stream would shift the take.
+    if (mMix.streaming()) return false;
     mPlaybackGain.reset(mMasterVolume.load(std::memory_order_relaxed));
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
     mSeekRequest = -1;
@@ -264,6 +293,7 @@ int64_t DesktopEngine::stopTransport() {
     std::lock_guard<std::mutex> guard(mLock);
     mActive = false;
     closeDevice();
+    dropStream();
     mMonitorOnly = false;
     if (!mRecording) return -1;
     mRecording = false;
@@ -332,7 +362,13 @@ void DesktopEngine::mix(float *output, int channels, int numFrames, GlidingGain 
     const bool metronome = mMetronomeEnabled.load(std::memory_order_relaxed);
     const ClickGrid grid(mMetronomeBpm.load(std::memory_order_relaxed), kSampleRate);
     const float metronomeGain = mMetronomeGain.load(std::memory_order_relaxed);
-    mMix.beginBlock();
+    if (!mMix.beginBlock(position, numFrames)) {
+        // A stream that is still computing: silence, and the position waits.
+        std::fill_n(output, numFrames * channels, 0.0f);
+        if (mixOnly != nullptr) std::fill_n(mixOnly, numFrames, 0.0f);
+        mPosition.store(position, std::memory_order_relaxed);
+        return;
+    }
     gain.begin(volumeTarget, numFrames);
     for (int frame = 0; frame < numFrames; ++frame) {
         const int64_t projectFrame = position++;

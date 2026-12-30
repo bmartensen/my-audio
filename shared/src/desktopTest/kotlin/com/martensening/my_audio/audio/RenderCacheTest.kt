@@ -6,6 +6,8 @@ import com.martensening.my_audio.data.Project
 import com.martensening.my_audio.data.ProjectRepository
 import com.martensening.my_audio.data.Track
 import com.martensening.my_audio.data.TrackEffects
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -70,5 +72,23 @@ class RenderCacheTest {
             NativeAudio.releaseRenderedTracks()
             assertArrayEquals(mix(edited), reused, 0f)
         }
+    }
+
+    @Test
+    fun onlyTheNewestStateIsRendered() = runBlocking {
+        val repository = ProjectRepository(folder.newFolder())
+        val project = repository.create("Song", NativeAudio.SAMPLE_RATE, 1)
+        val file = repository.newTrackFile(project.id, 10L)
+        PcmWavWriter(file, NativeAudio.SAMPLE_RATE).use { wav -> repeat(NativeAudio.SAMPLE_RATE) { wav.write(0.1f) } }
+        val old = repository.addTrack(project.id, Track(id = 10L, name = "", fileName = file.name, offsetFrames = 0,
+            lengthFrames = NativeAudio.SAMPLE_RATE.toLong(), createdAtMillis = 1))!!
+        val new = old.edit(0) { it.copy(pan = 1f) }
+        assertTrue(AudioEngine.prepare(old, repository))
+        assertTrue(AudioEngine.isComplete(old))
+        val outdated = launch(start = CoroutineStart.UNDISPATCHED) { assertFalse(AudioEngine.prepare(new, repository)) }
+        AudioEngine.abandon()
+        outdated.join()
+        assertTrue(AudioEngine.prepare(new, repository))
+        assertTrue(AudioEngine.isComplete(new))
     }
 }

@@ -44,7 +44,10 @@ add_library(myaudio SHARED
         ${SHARED_DIR}/EffectPreview.cpp
         ${SHARED_DIR}/LiveChain.cpp
         ${SHARED_DIR}/ProjectMix.cpp
+        ${SHARED_DIR}/EffectStages.cpp
+        ${SHARED_DIR}/LevelMemory.cpp
         ${SHARED_DIR}/RenderCache.cpp
+        ${SHARED_DIR}/StreamingMix.cpp
         ${SHARED_DIR}/TrackProcessing.cpp
         ${SHARED_DIR}/Wav.cpp
         DesktopCalibration.cpp
@@ -74,6 +77,28 @@ endif()
 
 # As on Android, only the pure DSP is built with fast math; the mix relies on NaN meaning "off".
 set_source_files_properties(${SHARED_DIR}/AmpCabinet.cpp ${SHARED_DIR}/Correlation.cpp ${SHARED_DIR}/TrackProcessing.cpp ${SHARED_DIR}/BleedRemoval.cpp
-        ${SHARED_DIR}/LiveChain.cpp PROPERTIES COMPILE_OPTIONS "${FAST_MATH}")
+        ${SHARED_DIR}/EffectStages.cpp ${SHARED_DIR}/LiveChain.cpp PROPERTIES COMPILE_OPTIONS "${FAST_MATH}")
 
 target_link_libraries(myaudio PRIVATE opus airwindows nam mp3lame)
+
+# Checks of the streamed mix against the full render; built on request only (tools/build_desktop_native.ps1 -Test).
+add_executable(streaming_mix_test EXCLUDE_FROM_ALL
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/streaming_mix_test.cpp
+        ${SHARED_DIR}/AirwindowsEffects.cpp
+        ${SHARED_DIR}/AmpCabinet.cpp
+        ${SHARED_DIR}/BleedRemoval.cpp
+        ${SHARED_DIR}/Correlation.cpp
+        ${SHARED_DIR}/EffectStages.cpp
+        ${SHARED_DIR}/LevelMemory.cpp
+        ${SHARED_DIR}/Metronome.cpp
+        ${SHARED_DIR}/ProjectMix.cpp
+        ${SHARED_DIR}/RenderCache.cpp
+        ${SHARED_DIR}/StreamingMix.cpp
+        ${SHARED_DIR}/TrackProcessing.cpp
+        ${SHARED_DIR}/Wav.cpp)
+target_include_directories(streaming_mix_test PRIVATE ${SHARED_DIR})
+if(MSVC)
+    target_compile_options(streaming_mix_test PRIVATE /utf-8 /W3 /EHsc /O2)
+    target_compile_definitions(streaming_mix_test PRIVATE _USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
+target_link_libraries(streaming_mix_test PRIVATE airwindows nam)

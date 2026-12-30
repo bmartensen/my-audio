@@ -54,10 +54,15 @@ Headphones are always the best choice when overdubbing or monitoring.
 
 - **Project card:** tap to open the project. Below it you see the number of tracks and the length. The pencil renames the project. The trash deletes it, including all recordings.
 - **Record button (red):** creates a project named after the date and time and starts the first recording.
-- **New** below the list creates an empty **Project** or a [**Setlist**](#setlists). On Android you also join a setlist here.
+- **New** below the list creates an empty **Project** or a [**Setlist**](#setlists). On Android you also join a setlist here. **Import** opens a [file](#importing-projects).
 - **Effect library** (wave icon): all effects for browsing and selecting, see [Effect library](#effect-library).
-- **Import project** (down arrow): opens a ZIP file. A backup from **Share → Back up project** is restored as a project. A zipped SoundCraft session becomes a project with every track at its position. A ZIP with audio files (MP3, Ogg, WAV) becomes a new project with one track per file. A leading number in the file name ("01 Drums.wav") determines the order.
 - **Settings** (gear): devices, audio buffer, calibration and info.
+
+### Importing projects
+
+<img class="shot dialog" src="{{ '/images/new.png' | relative_url }}" alt="New with Project, Setlist, Join setlist and Import">
+
+**New → Import** opens a ZIP file. A backup from **Share → Back up project** is restored as a project. A zipped SoundCraft session becomes a project with every track at its position. A ZIP with audio files (MP3, Ogg, WAV) becomes a new project with one track per file. A leading number in the file name ("01 Drums.wav") determines the order.
 
 ## Project view
 
@@ -92,6 +97,8 @@ Tapping the card opens the [track settings](#track-settings). During playback, t
 
 ## The record track
 
+<img class="shot" src="{{ '/images/new-track.png' | relative_url }}" alt="New track with an empty track and an audio file">
+
 Under **New track**, choose **Audio file** to import an MP3, Ogg or WAV file as a new track from the project start (mono or stereo), or **Empty track**. An empty record track prepares the next take, also in a project without recordings. It shows **Empty** and lets you set up the instrument before recording. The next take goes into this track.
 
 - Tapping it opens its settings: name, effects, volume and panning.
@@ -109,7 +116,7 @@ You can also press **Record** without preparing a track. The new track then star
 - With a USB interface with two inputs, the choice **Input 1**, **Input 2** or **Input 1 and 2 mixed** appears below the time. Recordings are always mono.
 - Some interfaces pass only their first input to My Audio even though they have several, so only that one is recorded. If a recording through another input stays silent, check whether your interface has a “Combine” function that routes the inputs to the first one – often in the manufacturer's software on a computer.
 
-**Mixing while listening:** **Solo**, **Mute** and all settings of tracks and the master can be changed during playback. You hear the change once the mix is calculated again, after a few seconds in long projects.
+**Mixing while listening:** **Solo**, **Mute** and all settings of tracks and the master can be changed during playback. You hear every change after a short moment.
 
 Recordings are always saved without effects. Effects, volume and envelope only apply during playback and sharing – you can change them any time.
 
@@ -136,6 +143,8 @@ The most important buttons stay at the top: **Play**, the name (tap to rename th
 - **Tick:** disables the effect without losing its settings.
 - **Trash:** removes the effect.
 - Tap the **name** to expand the effect and its controls.
+
+<img class="shot" src="{{ '/images/add-effect.png' | relative_url }}" alt="Add effect with favorites">
 
 **Channel**
 - **Volume** from −60 dB to +6 dB, silent at the far left.
@@ -193,7 +202,7 @@ My Audio can send your microphone through effects in real time while you play or
 
 ## Master
 
-<img class="shot dialog" src="{{ '/images/master.png' | relative_url }}" alt="Master effects">
+<img class="shot" src="{{ '/images/master.png' | relative_url }}" alt="Master effects">
 
 The master processes the entire mix – with the same effect chain as a track, but without input and channel. After the chain a fixed output stage always follows: loudness to −14 LUFS and a limiter at −1 dBFS. This way shared mixes sound equally loud.
 
@@ -223,7 +232,7 @@ The notes icon at the top shows the project's lyrics in place of the tracks.
 
 ## Metronome
 
-<img class="shot dialog" src="{{ '/images/metronome.png' | relative_url }}" alt="Metronome settings">
+<img class="shot" src="{{ '/images/metronome.png' | relative_url }}" alt="Metronome settings">
 
 - **Metronome on:** the click is audible during recording and counts one bar in.
 - **Also during playback:** click also while playing.
@@ -234,7 +243,7 @@ A recorded click can be removed later with **Remove metronome** in the track set
 
 ## Project settings
 
-<img class="shot dialog" src="{{ '/images/project-settings.png' | relative_url }}" alt="Project settings">
+<img class="shot" src="{{ '/images/project-settings.png' | relative_url }}" alt="Project settings">
 
 - **Guitar tuner:** see [Tuner](#tuner).
 - **Scroll notes during playback:** playback and recording start at the top of the notes. After four lines the text scrolls further, at 0.5 to 20 s per line.
@@ -273,7 +282,7 @@ Band members follow the notes on their own phones, without internet.
 - **Share OGG:** exactly what **Play** lets you hear, as stereo Ogg/Opus – small enough for messengers.
 - **Share MP3:** the same mix as an MP3 that every player and upload form accepts.
 - **Stems:** each track as a cleaned WAV file from the project start, without effects, volume or panning, in a ZIP – for further work in a DAW.
-- **Back up project:** the whole project with all original recordings and settings as a ZIP. **Import project** on the home screen restores it, also on a different device.
+- **Back up project:** the whole project with all original recordings and settings as a ZIP. **New → Import** on the home screen restores it, also on a different device.
 - **SoundCraft:** the project as a session for the desktop DAW SoundCraft, as a ZIP (see [SoundCraft](#soundcraft)).
 
 ## SoundCraft
@@ -284,7 +293,7 @@ Band members follow the notes on their own phones, without internet.
 - Every track sits at its place in the song there, with volume, panning, mute and volume envelope.
 - **EQ (My Audio)** with **Compressor** and **Reverb (My Audio)** become the matching SoundCraft effects and stay adjustable. They sound similar there, but not exactly the same.
 - Airwindows effects, amp models and cabinets do not exist in SoundCraft. They are rendered into the track, and the untouched take is next to it in the playlist “Dry”.
-- Back to the phone: save the session in SoundCraft, zip its folder and open it with **Import project**. Every track keeps its position, also when you moved clips there. Then record more, add effects and export the session again.
+- Back to the phone: save the session in SoundCraft, zip its folder and open it with **New → Import**. Every track keeps its position, also when you moved clips there. Then record more, add effects and export the session again.
 - What My Audio cannot take over, such as other plugins or MIDI tracks, is listed in the project's **Notes** afterwards.
 
 When you move to a new Android phone, Android's data transfer takes your projects and the effect library along. Calibrate again on the new phone.

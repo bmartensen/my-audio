@@ -13,6 +13,7 @@ namespace myaudio {
 struct RenderedTrack {
     std::vector<float> left;
     std::vector<float> right;  // empty for a mono result
+    std::vector<float> levels;  // normalisation, then the level match of every slot (1 = none)
     bool stereoInput = false;  // a stereo file uses the balance instead of the mono pan
     size_t bytes() const { return (left.size() + right.size()) * sizeof(float); }
 };

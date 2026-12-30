@@ -1,5 +1,6 @@
 #include <jni.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -109,12 +110,26 @@ Java_com_martensening_my_1audio_audio_NativeAudio_runCalibrationSession(JNIEnv *
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_martensening_my_1audio_audio_NativeAudio_setTracks(JNIEnv *env, jobject /* this */, jobjectArray paths,
+Java_com_martensening_my_1audio_audio_NativeAudio_setTracks(JNIEnv *env, jobject /* this */, jlong version, jobjectArray paths,
                                                           jlongArray frames, jfloatArray parameters, jobjectArray chains,
                                                           jobjectArray envelopes, jobjectArray envelopeGains,
                                                           jfloatArray master) {
-    return engine().setTracks(readSources(env, paths, frames, parameters, chains, envelopes, envelopeGains),
+    return engine().setTracks(version, readSources(env, paths, frames, parameters, chains, envelopes, envelopeGains),
                               readChain(env, master));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_streamTracks(JNIEnv *env, jobject /* this */, jlong version, jobjectArray paths,
+                                                             jlongArray frames, jfloatArray parameters, jobjectArray chains,
+                                                             jobjectArray envelopes, jobjectArray envelopeGains,
+                                                             jfloatArray master, jlong startFrame) {
+    return engine().streamTracks(version, readSources(env, paths, frames, parameters, chains, envelopes, envelopeGains),
+                                 readChain(env, master), startFrame);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_martensening_my_1audio_audio_NativeAudio_announceVersion(JNIEnv * /* env */, jobject /* this */, jlong version) {
+    engine().announceVersion(version);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -323,8 +338,11 @@ Java_com_martensening_my_1audio_audio_NativeAudio_previewMix(JNIEnv *env, jobjec
                                                            jlongArray frames, jfloatArray parameters, jobjectArray chains,
                                                            jobjectArray envelopes, jobjectArray envelopeGains,
                                                            jlong startFrame, jlong lengthFrames) {
-    return myaudio::EffectPreview::instance().setMix(readSources(env, paths, frames, parameters, chains, envelopes, envelopeGains),
-                                                     startFrame, lengthFrames);
+    std::vector<float> left;
+    std::vector<float> right;
+    engine().loader().excerpt(readSources(env, paths, frames, parameters, chains, envelopes, envelopeGains), startFrame,
+                              std::max<jlong>(0, lengthFrames), left, right);
+    return myaudio::EffectPreview::instance().setMix(std::move(left), std::move(right));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

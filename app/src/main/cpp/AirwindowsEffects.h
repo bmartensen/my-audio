@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,10 +34,11 @@ std::vector<std::string> airwindowsDisplay(int index, const std::vector<float> &
  * Runs effect [index] with [values] over the stereo signal [left]/[right] (equal length). The
  * channels are first extended by a few seconds of silence so delays and reverbs ring out, then
  * trailing silence is trimmed again, never below the original length. Returns false for an
- * unknown index without touching the signal.
+ * unknown index without touching the signal. [checkpoint] runs every second of audio and may throw to give up.
  */
 bool applyAirwindows(int index, const std::vector<float> &values, std::vector<float> &left,
-                     std::vector<float> &right, int sampleRate);
+                     std::vector<float> &right, int sampleRate,
+                     const std::function<void()> &checkpoint = {});
 
 /**
  * One running Airwindows effect for real-time use (live monitoring). Create and destroy it outside the

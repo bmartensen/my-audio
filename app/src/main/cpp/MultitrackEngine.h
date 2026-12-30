@@ -12,9 +12,9 @@
 
 #include "InputChannel.h"
 #include "LiveChain.h"
+#include "MixLoader.h"
 #include "PlaybackMix.h"
 #include "ProjectMix.h"
-#include "RenderCache.h"
 #include "Wav.h"
 #include "VolumeEnvelope.h"
 #include "StreamPath.h"
@@ -38,9 +38,18 @@ public:
     static MultitrackEngine &instance();
 
     /** Renders the project mix; blocks, call from a background thread. A running playback crossfades to it, a take refuses it. */
-    bool setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+    bool setTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+    /**
+     * Plays the project from a stream until setTracks() has the complete mix of the same [version]; returns within
+     * moments. A running playback crossfades to it, otherwise it is played from [startFrame]. See StreamingMix.
+     */
+    bool streamTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
+                      int64_t startFrame);
+    /** A newer [version] of the project exists: renders of older ones end and are not played. */
+    void announceVersion(int64_t version) { mLoader.announce(version); }
+    MixLoader &loader() { return mLoader; }
     /** Frees the rendered tracks kept for the next render; the mix itself stays. */
-    void releaseRenderedTracks() { mRenderCache.clear(); }
+    void releaseRenderedTracks() { mLoader.releaseTracks(); }
     /**
      * Writes each take as a mono WAV from project frame 0 to [projectFrames]: click and bleed
      * removed, latency compensated, without effects, volume or pan. Blocks; fails while streaming.
@@ -124,6 +133,8 @@ private:
     void closeStreams();
     /** Closes a dead live-monitoring stream (e.g. after a disconnect callback) so a new transport is never blocked. */
     void closeInactiveMonitor();
+    bool play(int64_t version, bool complete, std::unique_ptr<MixSource> mix);
+    void dropStream();
     bool waitForWarmup();
     /** Writes [frames] of interleaved input to the take and returns their highest level above [peak]. */
     float recordInput(const float *input, int frames, int channels, float peak);
@@ -139,7 +150,8 @@ private:
     int mStartInputXruns = 0;
     int mLastStartError = kTransportStartOk;
     PlaybackMix mMix;
-    RenderCache mRenderCache{RenderCache::deviceBudget()};
+    MixLoader mLoader;
+    int64_t mCompleteVersion = -1;  // version of the complete mix in mMix, -1 for a stream
     GlidingGain mPlaybackGain;  // audio thread while a stream runs
     int64_t mixFrames() const { return mMix.frames(); }
     PlaybackCallback mPlaybackCallback;

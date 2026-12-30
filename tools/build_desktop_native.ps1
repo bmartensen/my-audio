@@ -2,7 +2,11 @@
 .SYNOPSIS
 Builds the Windows audio engine with the detected JDK 21, MSVC and pinned CMake/Ninja.
 #>
-param([ValidateSet('Release', 'Debug')][string]$Configuration = 'Release')
+param(
+    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
+    # Builds and runs the checks of the streamed mix instead of the engine.
+    [switch]$Test
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'dev_environment.ps1')
@@ -29,6 +33,13 @@ $build = Join-Path $root "desktop/build/native-cmake/$Configuration"
 $output = Join-Path $root 'desktop/build/native'
 & (Join-Path $cmakeBin 'cmake.exe') -S $source -B $build -G Ninja "-DCMAKE_BUILD_TYPE=$Configuration" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$output" "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$output"
 Assert-DevExit 'Native CMake configuration' $LASTEXITCODE
+if ($Test) {
+    & (Join-Path $cmakeBin 'cmake.exe') --build $build --target streaming_mix_test
+    Assert-DevExit 'Native test build' $LASTEXITCODE
+    & (Join-Path $output 'streaming_mix_test.exe')
+    Assert-DevExit 'Streamed mix checks' $LASTEXITCODE
+    return
+}
 & (Join-Path $cmakeBin 'cmake.exe') --build $build
 Assert-DevExit 'Native build' $LASTEXITCODE
 Get-Item -LiteralPath (Join-Path $output 'myaudio.dll'), (Join-Path $output 'mp3lame.dll')

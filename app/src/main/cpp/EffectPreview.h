@@ -22,7 +22,7 @@ public:
     bool setTrack(const TrackSource &source, int64_t startFrame, int64_t frames);
 
     /** [frames] of the summed [sources] from [startFrame], as the master chain receives it; the master stage follows. */
-    bool setMix(const std::vector<TrackSource> &sources, int64_t startFrame, int64_t frames);
+    bool setMix(std::vector<float> left, std::vector<float> right);
 
     /** A clip of interleaved samples with [channels] (1 or 2), at the project sample rate. */
     bool setSamples(const float *samples, size_t frames, int channels);

@@ -69,8 +69,9 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Alles bleibt auf deinem Rechner. Du brauchst kein Konto und keine Internetverbindung. My Audio gibt es auch für Android, und Projekte lassen sich zwischen beiden austauschen. My Audio ist Open Source unter der MIT-Lizenz.
 
-**What's new in this version (0.14.0):**
+**What's new in this version (0.14.1):**
 
+- Wiedergabe startet auch bei langen Songs sofort
 - Mischen während der Wiedergabe
 - Spur- und Master-Einstellungen in der Seitenleiste, sofort wirksam
 - Alle Effekte direkt im Projekt hinzufügen
@@ -131,8 +132,9 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Everything stays on your computer. No account and no internet connection needed. My Audio is also available for Android, and projects move between both. My Audio is open source under the MIT license.
 
-**What's new in this version (0.14.0):**
+**What's new in this version (0.14.1):**
 
+- Playback starts at once, also in long songs
 - Mix during playback
 - Track and master settings in a side panel, applied at once
 - Add any effect inside the project

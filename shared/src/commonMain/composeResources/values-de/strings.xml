@@ -227,7 +227,6 @@
     <string name="share_stems_summary">Bereinigte WAVs für eine DAW</string>
     <string name="share_backup">Projekt sichern</string>
     <string name="share_backup_summary">Ganzes Projekt exportieren</string>
-    <string name="import_backup">Projekt importieren</string>
     <string name="import_failed">Kein gültiges Projekt: erwartet wird eine My-Audio-Sicherung oder ein ZIP mit MP3-, Ogg- oder WAV-Dateien.</string>
     <string name="import_default_name">Importiertes Projekt</string>
     <string name="share_chooser_title">Teilen</string>
@@ -270,6 +269,7 @@
     <string name="tuner_mic_active">Höre zu · %1$s</string>
     <string name="tuner_starting">Mikrofon wird geöffnet…</string>
     <string name="tuner_searching">Ton wird gesucht…</string>
+    <string name="project_preparing_mix">Mix wird vorbereitet …</string>
     <string name="project_settings_title">Projekteinstellungen</string>
     <string name="import_track_failed">Die Datei konnte nicht als Spur importiert werden.</string>
     <string name="tuner_summary">Gitarre vor dem Take stimmen</string>
@@ -313,6 +313,8 @@
     <string name="home_new">Neu</string>
     <string name="new_project">Projekt</string>
     <string name="new_project_summary">Aufnehmen und mischen</string>
+    <string name="new_import">Importieren</string>
+    <string name="new_import_summary">Ein Projekt aus einer Datei</string>
     <string name="new_setlist">Setlist</string>
     <string name="new_setlist_summary">Songs der Reihe nach</string>
     <string name="join_setlist">Setlist beitreten</string>

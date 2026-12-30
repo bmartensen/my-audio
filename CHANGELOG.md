@@ -2,6 +2,12 @@
 
 User-visible changes by released version, newest first. Intermediate test builds are folded into the next listed version. Current behavior is documented in the [user guide](https://bmartensen.github.io/my-audio/en/guide/) and the [wiki](.wiki/index.md).
 
+## 0.14.1
+
+- **Play** starts almost at once, also in long songs with amp models and cabinets, and a change while listening is heard within moments. My Audio computes the mix while it plays and finishes it in the background.
+- **Record** says when it still prepares the mix.
+- **New** on the home screen also imports a project.
+
 ## 0.14.0
 
 - **Mix while listening:** mute, solo, volume, pan and effects of tracks and the master can be changed during playback. **Undo** and **Redo** work during playback, too.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -9,7 +10,22 @@
 
 namespace myaudio {
 
+class LevelMemory;
 class RenderCache;
+
+/** Thrown inside a render that nobody needs any more. */
+struct RenderAbandoned {};
+
+/** What a full render may use and has to watch; everything is optional. */
+struct RenderContext {
+    RenderCache *cache = nullptr;     // reuses tracks rendered before
+    LevelMemory *levels = nullptr;    // notes the measured gains for streams
+    std::function<bool()> abandoned;  // true once a newer mix is wanted
+
+    void check() const {
+        if (abandoned && abandoned()) throw RenderAbandoned{};
+    }
+};
 
 /** Fixed engine and project sample rate. */
 constexpr int kProjectSampleRate = 48000;
@@ -67,38 +83,52 @@ struct TrackSource {
 /**
  * Runs [chain] in order over a signal in [left] (and [right] when [stereo]). A mono signal becomes
  * stereo through the reverb or an Airwindows effect; [stereo] reports the result. Both may extend the
- * channels by their tail.
+ * channels by their tail. [matches] receives the level match gain of every slot, 1 where there is none.
  */
 void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &left, std::vector<float> &right,
-                      bool &stereo, int sampleRate);
+                      bool &stereo, int sampleRate, std::vector<float> *matches = nullptr,
+                      const RenderContext &context = {});
 
 /**
  * Offline part of the engine, shared by Android and desktop: renders the stereo project mix with
  * the [master] chain and the fixed loudness stage into [left]/[right] (index = project frame).
- * Unreadable tracks are skipped. With a [cache], tracks rendered before are reused.
+ * Unreadable tracks are skipped. Throws RenderAbandoned if [context] says so.
  */
 void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
                       std::vector<float> &left, std::vector<float> &right,
-                      RenderCache *cache = nullptr);
+                      const RenderContext &context = {});
 
 /**
  * A take as the mix starts from it: click and bleed removed, silent before project frame 0 and
  * normalised; index = take sample (project frame - offsetFrames). [right] stays empty for mono.
  */
-bool loadProcessedTake(const TrackSource &source, std::vector<float> &left, std::vector<float> &right);
+bool loadProcessedTake(const TrackSource &source, std::vector<float> &left, std::vector<float> &right,
+                       float *normalizeGain = nullptr);
 
 /** The sum of [sources] with their effects, volume and pan, before the master chain (index = project frame). */
 void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &left, std::vector<float> &right,
-               RenderCache *cache = nullptr);
+               const RenderContext &context = {});
 
-/** The fixed stage after the master chain: -14 LUFS with a -1 dBFS limiter. */
-void applyMasterStage(std::vector<float> &left, std::vector<float> &right);
+/** The fixed stage after the master chain: -14 LUFS with a -1 dBFS limiter. Returns the loudness gain. */
+float applyMasterStage(std::vector<float> &left, std::vector<float> &right);
 
 /**
  * Writes each take as a mono/stereo WAV from project frame 0 to [projectFrames]: click and bleed
  * removed, latency compensated, without effects, volume or pan.
  */
 bool writeStems(const std::vector<TrackSource> &sources, int64_t projectFrames, const std::vector<std::string> &targets);
+
+/** Everything a rendered track depends on; volume, envelope and pan are applied to it afterwards. */
+std::string renderKey(const TrackSource &source);
+/** Everything the master stage of a mix depends on. */
+std::string mixKey(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+/** The gains of [source] as a full render notes them: normalisation, then one level match per slot. */
+inline size_t levelCount(const std::vector<EffectSlot> &chain) { return chain.size() + 1; }
+
+/** Master stage of every mix (Play, Record, Share): loudness target, peak ceiling and boost cap. */
+constexpr float kMasterLufs = -14.0f;
+constexpr float kMasterCeilingDb = -1.0f;
+constexpr float kMasterMaxGainDb = 24.0f;
 
 int16_t toPcm16(float sample);
 

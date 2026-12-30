@@ -1,5 +1,6 @@
 package com.martensening.my_audio.ui
 
+import kotlinx.coroutines.delay
 import com.martensening.my_audio.resources.Res
 import com.martensening.my_audio.resources.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -1051,6 +1052,8 @@ private fun displayLevel(peak: Float): Float =
 
 private const val WAVEFORM_RANGE_DB = 48f
 
+private const val WAITING_NOTICE_MILLIS = 400L
+
 /**
  * Position, input level and Play | Record | Metronome below the tracks. In landscape, [vertical]
  * stacks them in a column at the right edge with Record in the middle.
@@ -1069,6 +1072,13 @@ private fun TransportBar(
     val project = state.project
     val sampleRate = project?.sampleRate ?: 48_000
     val preRoll = state.preRollMillis
+    // A take waits for the complete mix; in a long song that takes a while, so it says so.
+    val waiting = state.takeBusy && state.preparingTransport && preRoll == null && state.mode != TransportMode.Recording
+    var showWaiting by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (waiting) delay(WAITING_NOTICE_MILLIS)
+        showWaiting = waiting
+    }
     val status = @Composable {
         // Stopped, the clock shows the start marker once one is set, otherwise the project length.
         val position = if (state.mode == TransportMode.Idle) {
@@ -1087,6 +1097,9 @@ private fun TransportBar(
                 LevelMeter(level = state.inputLevel, meterWidth = if (vertical) 96.dp else 180.dp)
             } else if (preRoll != null) {
                 Text(stringResource(Res.string.pre_roll_running), style = MaterialTheme.typography.labelMedium, color = RecordRed)
+            } else if (showWaiting) {
+                Text(stringResource(Res.string.project_preparing_mix), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (inputChannel != null) {
                 InputChannelSwitch(inputChannel, onInputChannel)
             }

@@ -185,6 +185,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     private var unsavedWhole = false
     /** Stores and renders edited settings; one run at a time, always ending with the newest state. */
     private var applying: Job? = null
+    private var renderWanted = false
     /** Where the audible tracks ended when the running playback started. */
     private var playbackEnd = 0L
     /** Undo and redo while the project is open; cleared when it is closed. */
@@ -203,7 +204,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             }
             _state.update { it.copy(project = project, mode = TransportMode.Idle, latencyFrames = loadLatencyFrames()) }
             loadWaveforms(project)
-            AudioEngine.prepare(project, repository)
+            renderSoon()
         }
     }
 
@@ -218,7 +219,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             saveEdits()
             val project = withContext(saveDispatcher) { repository.load(projectId) } ?: return@launch
             _state.update { it.copy(project = project) }
-            AudioEngine.prepare(project, repository)
+            renderSoon()
         }
     }
 
@@ -319,7 +320,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 recordUndo(_state.value.project)
                 _state.update { it.copy(project = withLocalSettings(project)) }
                 loadWaveforms(project)
-                AudioEngine.prepare(project, repository)
+                renderSoon()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -366,9 +367,10 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             TransportMode.Idle -> startTransport(recording = false) {
                 val project = _state.value.project ?: return@startTransport
                 if (project.audibleTracks.isEmpty()) return@startTransport
-                AudioEngine.prepare(project, repository)
-                AudioEngine.applyMetronome(project.metronome, recording = false)
                 val start = playbackStart(project)
+                // Heard at once; the complete mix follows in the background.
+                AudioEngine.stream(project, repository, start, again = true)
+                AudioEngine.applyMetronome(project.metronome, recording = false)
                 playbackEnd = project.audibleTracks.maxOf { it.endFrames }
                 transportRoute = platform.route()
                 if (AudioEngine.startPlayback(transportRoute!!, start)) {
@@ -377,6 +379,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                         runId = it.runId + 1, motionStartMillis = uptimeMillis() - framesToMillis(start)) }
                     logStart("Play from $start", null)
                     startMonitor()
+                    renderSoon()
                 } else {
                     _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
                 }
@@ -415,7 +418,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             var route = platform.route()
             recordingTrackName = project.nextTake.name ?: getString(Res.string.track_default_name, project.nextTrackNumber)
             transportRoute = route
-            AudioEngine.prepare(project, repository)
+            // The complete mix: a gap in a stream would shift the take. Leaving the project gives up.
+            if (!AudioEngine.prepare(project, repository)) return@startTransport
             val file = withContext(Dispatchers.IO) { repository.newTrackFile(project.id, System.currentTimeMillis()) }
             AudioEngine.applyMetronome(project.metronome, recording = true)
             // With the metronome, one bar is counted in; its clicks double as removal templates.
@@ -520,30 +524,42 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         AudioEngine.setMasterVolume(project.masterVolume)
         unsaved = true
         unsavedWhole = unsavedWhole || whole
-        applyEdits()
+        // Work on the previous mix is outdated.
+        AudioEngine.announce(project)
+        renderSoon()
     }
 
     /**
-     * Stores and renders the shown settings until nothing newer is left. While playing, the running playback
-     * crossfades to each finished mix; while stopped, rendering waits until the user pauses, since only Play and
-     * Record need the mix and render it themselves if it is still missing.
+     * Stores and renders the shown project until nothing newer is left. While playing, the running playback crossfades
+     * to a stream with the new settings at once and to the complete mix later; while stopped, rendering waits until
+     * the user pauses.
      */
-    private fun applyEdits() {
+    private fun renderSoon() {
+        renderWanted = true
         if (applying?.isActive == true) return
         applying = viewModelScope.launch {
             try {
                 do {
+                    renderWanted = false
                     saveEdits()
-                    while (_state.value.mode == TransportMode.Idle && !starting) {
-                        val shown = _state.value.project
-                        delay(EDIT_PAUSE_MILLIS)
+                    // The complete mix is only worth its effort once the user pauses.
+                    var shown: Project?
+                    do {
+                        shown = _state.value.project
+                        if (_state.value.mode == TransportMode.Playing && !_state.value.previewingEnvelope && shown != null) {
+                            AudioEngine.stream(shown, repository, 0, again = false)
+                        }
+                        var waited = 0L
+                        while (waited < EDIT_PAUSE_MILLIS && _state.value.project === shown && !starting) {
+                            delay(EDIT_POLL_MILLIS)
+                            waited += EDIT_POLL_MILLIS
+                        }
                         saveEdits()
-                        if (_state.value.project === shown) break
-                    }
+                    } while (_state.value.project !== shown)
                     val state = _state.value
                     if (state.takeBusy || state.previewingEnvelope || state.mode == TransportMode.Recording) break
-                    state.project?.let { AudioEngine.prepare(it, repository) }
-                } while (unsaved)
+                    shown?.let { AudioEngine.prepare(it, repository) }
+                } while (unsaved || renderWanted)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -794,12 +810,15 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         queuedRecord = false
         viewModelScope.launch {
             tunerJob?.join()
+            // A take that still waits for its mix gives up.
+            if (starting) AudioEngine.abandon()
             while (starting || stopping) delay(20)
             stopTransport()
             saveEdits()
             if (closing) {
                 clearHistory()
                 withContext(saveDispatcher) { deleteUnusedFiles() }
+                AudioEngine.abandon()
                 NativeAudio.releaseRenderedTracks()
                 _state.update { it.copy(startMarkerFrames = 0, positionFrames = 0) }
             }
@@ -828,11 +847,11 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             val project = _state.value.project ?: return@startTransport
             playbackEnd = track.endFrames
             val solo = track.copy(muted = false, volumeEnvelope = VolumeEnvelope.sanitize(points, track.endFrames))
-            AudioEngine.prepare(project.copy(tracks = listOf(solo)), repository)
+            val from = frame.coerceIn(0, (track.endFrames - 1).coerceAtLeast(0))
+            AudioEngine.stream(project.copy(tracks = listOf(solo), recordTrack = null), repository, from, again = true)
             AudioEngine.applyMetronome(project.metronome.copy(enabled = false), recording = false)
             transportRoute = platform.route()
-            if (AudioEngine.startPlayback(transportRoute!!)) {
-                AudioEngine.seekPlayback(frame.coerceIn(0, (track.endFrames - 1).coerceAtLeast(0)))
+            if (AudioEngine.startPlayback(transportRoute!!, from)) {
                 _state.update { it.copy(mode = TransportMode.Playing, positionFrames = frame, errorMessage = null) }
                 startMonitor()
             } else _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
@@ -859,7 +878,8 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                     if (project != null && project != before) recordUndo(before)
                     if (project != null) _state.update { it.copy(project = project) }
                 }
-                _state.value.project?.let { AudioEngine.prepare(it, repository) }
+                _state.value.project?.let(AudioEngine::announce)
+                renderSoon()
                 onDone()
             } catch (error: Exception) {
                 Log.e(TAG, "Cannot finish envelope editor", error)
@@ -1066,7 +1086,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
             }
             project?.let {
                 loadWaveforms(it)
-                AudioEngine.prepare(it, repository)
+                renderSoon()
             }
         } finally {
             stopping = false
@@ -1115,7 +1135,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
     }
 
     /**
-     * Runs [change] to the tracks of the project while idle and re-renders the mix; the change can be undone. Writes go through the
+     * Runs [change] to the tracks of the project while idle; the mix follows in the background and the change can be undone. Writes go through the
      * same queue as the background saves, so they land in tap order. False if refused.
      */
     private fun changeProject(change: () -> Project?): Boolean {
@@ -1129,7 +1149,7 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
                 if (project != before) recordUndo(before)
                 _state.update { it.copy(project = project) }
                 loadWaveforms(project)
-                AudioEngine.prepare(project, repository)
+                renderSoon()
             } catch (error: Exception) {
                 Log.e(TAG, "Project update failed", error)
                 _state.update { it.copy(errorMessage = Res.string.project_error_audio) }
@@ -1159,8 +1179,9 @@ class ProjectSession(private val platform: ProjectPlatform, val projectId: Long)
         private const val TAG = "MyAudioProject"
         private const val MONITOR_INTERVAL_MILLIS = 50L
         private const val PRE_ROLL_TICK_MILLIS = 50L
-        /** Pause after the last change before the mix is rendered while stopped. */
+        /** Pause after the last change before the complete mix is rendered. */
         private const val EDIT_PAUSE_MILLIS = 400L
+        private const val EDIT_POLL_MILLIS = 40L
         private const val MIN_TAKE_FRAMES = NativeAudio.SAMPLE_RATE / 2L
         /** Effect audition: excerpt length. */
         private const val AUDITION_FRAMES = NativeAudio.SAMPLE_RATE * 6L

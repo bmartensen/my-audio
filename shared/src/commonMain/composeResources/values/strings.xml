@@ -228,7 +228,6 @@
     <string name="share_stems_summary">Cleaned WAVs for a DAW</string>
     <string name="share_backup">Back up project</string>
     <string name="share_backup_summary">Export whole project</string>
-    <string name="import_backup">Import project</string>
     <string name="import_failed">Not a valid project: expected a My Audio backup or a ZIP of MP3, Ogg or WAV files.</string>
     <string name="import_default_name">Imported project</string>
     <string name="share_chooser_title">Share</string>
@@ -272,6 +271,7 @@
     <string name="tuner_mic_active">Listening · %1$s</string>
     <string name="tuner_starting">Opening microphone…</string>
     <string name="tuner_searching">Finding the pitch…</string>
+    <string name="project_preparing_mix">Preparing the mix …</string>
     <string name="project_settings_title">Project settings</string>
     <string name="import_track_failed">The file could not be imported as a track.</string>
     <string name="tuner_summary">Tune the guitar before the take</string>
@@ -318,6 +318,8 @@
     <string name="home_new">New</string>
     <string name="new_project">Project</string>
     <string name="new_project_summary">Record and mix</string>
+    <string name="new_import">Import</string>
+    <string name="new_import_summary">A project from a file</string>
     <string name="new_setlist">Setlist</string>
     <string name="new_setlist_summary">Play songs in order</string>
     <string name="join_setlist">Join setlist</string>

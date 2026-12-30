@@ -222,12 +222,13 @@ bool removeMetronomeWithTemplate(std::vector<float> &samples, int64_t offsetFram
     return true;
 }
 
-void normalizePeak(std::vector<float> &samples, float targetDb) {
+float normalizePeak(std::vector<float> &samples, float targetDb) {
     float peak = 0.0f;
     for (float sample : samples) peak = std::max(peak, std::fabs(sample));
-    if (peak < 1e-6f) return;
+    if (peak < 1e-6f) return 1.0f;
     const float gain = std::pow(10.0f, targetDb / 20.0f) / peak;
     for (float &sample : samples) sample *= gain;
+    return gain;
 }
 void applyReverb(std::vector<float> &left, std::vector<float> &right, const ReverbParameters &parameters,
                  int sampleRate, bool stereoInput) {

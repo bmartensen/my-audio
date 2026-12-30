@@ -29,7 +29,7 @@ bool removeMetronomeWithTemplate(std::vector<float> &samples, int64_t offsetFram
                                  int64_t countInFrames, float bpm, int sampleRate, float &removedDb);
 
 /** Scales the track so its peak reaches [targetDb] dBFS. */
-void normalizePeak(std::vector<float> &samples, float targetDb);
+float normalizePeak(std::vector<float> &samples, float targetDb);
 
 struct ReverbParameters {
     float seconds;     // RT60 at low frequencies, 0.2 (small chamber) .. 10 (cathedral)

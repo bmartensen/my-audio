@@ -15,7 +15,7 @@ import com.martensening.my_audio.ui.TransportMode
  * adb shell am broadcast -n com.martensening.my_audio_debug/com.martensening.my_audio.debug.DebugCommandReceiver --es cmd state
  * ```
  *
- * `state`, `record`, `stop`, `live` (with `--ez on true|false`), `new-track` and `delete-take`. Every command answers
+ * `state`, `play`, `seek` (`--ei seconds <n>`), `mute` (`--ei track <index>`), `record`, `stop`, `live` (with `--ez on true|false`), `new-track` and `delete-take`. Every command answers
  * `<cmd> -> <result>` followed by the state line, so a script needs no screen reading. Open a project with the launch
  * extra `debugScreen project/<id>`.
  */
@@ -38,6 +38,10 @@ class DebugCommandReceiver : BroadcastReceiver() {
                 TransportMode.Playing -> { session.stopTransportAsync(); "ok" }
                 else -> "idle"
             }
+            "play" -> if (state.mode == TransportMode.Idle) { session.togglePlayback(); "ok" } else "busy"
+            "seek" -> { session.seekTo(intent.getIntExtra("seconds", 0) * 48_000L); "ok" }
+            "mute" -> project?.tracks?.getOrNull(intent.getIntExtra("track", 0))
+                ?.let { session.setMuted(it, !it.muted); "ok" } ?: "no-track"
             "live" -> when {
                 !idle -> "busy"
                 project?.recordTrack == null && project?.tracks?.isNotEmpty() == true -> "no-record-track"
@@ -68,7 +72,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
         val project = state.project
         val record = project?.recordTrack
         val busy = ProjectSessions.active?.transportBusy == true
-        return "State: mode=${state.mode} preparing=${state.preparingTransport} busy=$busy tracks=${project?.tracks?.size ?: 0} " +
+        return "State: mode=${state.mode} position=${state.positionFrames} preparing=${state.preparingTransport} busy=$busy tracks=${project?.tracks?.size ?: 0} " +
             "record=${if (record == null) "none" else if (record.muted) "muted" else "live"} " +
             "effects=${record?.effects?.chain?.size ?: 0} marker=${state.startMarkerFrames} " +
             "message=${state.errorMessage?.key ?: "none"}"

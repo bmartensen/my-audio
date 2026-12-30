@@ -26,14 +26,17 @@ add_library(myaudio SHARED
         Mp3Encoder.cpp
         EffectPreview.cpp
         ProjectMix.cpp
+        EffectStages.cpp
+        LevelMemory.cpp
         RenderCache.cpp
+        StreamingMix.cpp
         TrackProcessing.cpp
         BleedRemoval.cpp
         Wav.cpp)
 
 target_compile_options(myaudio PRIVATE -Wall -Wextra)
 # Offline DSP must stay fast in debug builds too; it is pure arithmetic.
-# LiveChain runs the same DSP in the audio callback; same flags, so live and rendered sound alike.
-set_source_files_properties(AmpCabinet.cpp Correlation.cpp TrackProcessing.cpp BleedRemoval.cpp LiveChain.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
+# The effect stages run the same DSP in the audio callback and the streamed mix; same flags, so live and rendered sound alike.
+set_source_files_properties(AmpCabinet.cpp Correlation.cpp TrackProcessing.cpp BleedRemoval.cpp EffectStages.cpp LiveChain.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")
 
 target_link_libraries(myaudio oboe::oboe log airwindows nam mp3lame)

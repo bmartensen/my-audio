@@ -116,7 +116,8 @@ std::vector<std::string> airwindowsDisplay(int index, const std::vector<float> &
 }
 
 bool applyAirwindows(int index, const std::vector<float> &values, std::vector<float> &left,
-                     std::vector<float> &right, int sampleRate) {
+                     std::vector<float> &right, int sampleRate,
+                     const std::function<void()> &checkpoint) {
     auto effect = create(index, sampleRate);
     if (!effect) return false;
     const int count = parameterCount(index);
@@ -130,6 +131,7 @@ bool applyAirwindows(int index, const std::vector<float> &values, std::vector<fl
     std::vector<float> outLeft(kBlock);
     std::vector<float> outRight(kBlock);
     for (size_t start = 0; start < total; start += kBlock) {
+        if (checkpoint && start % (kBlock * 94) == 0) checkpoint();
         const auto frames = static_cast<int>(std::min<size_t>(kBlock, total - start));
         float *inputs[2] = {left.data() + start, right.data() + start};
         float *outputs[2] = {outLeft.data(), outRight.data()};
