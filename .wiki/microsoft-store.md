@@ -1,3 +1,9 @@
+---
+type: Store Listing
+title: Microsoft Store
+description: Every Partner Center field, listing text and image for the Windows app.
+---
+
 # Microsoft Store
 
 Everything Partner Center asks for when submitting the Windows app, in the order of its pages. The listing texts follow the guide style: what the app does, no filler, no semicolons. Description and features name the core of the app, not the refinements of the latest version. Those belong in *What's new in this version*. German and English listings are deliberate localizations. Package and signing: [issue #18](https://github.com/bmartensen/my-audio/issues/18) and [decisions](decisions.md).
@@ -63,10 +69,14 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Alles bleibt auf deinem Rechner. Du brauchst kein Konto und keine Internetverbindung. My Audio gibt es auch für Android, und Projekte lassen sich zwischen beiden austauschen. My Audio ist Open Source unter der MIT-Lizenz.
 
-**What's new in this version (0.13.2):**
+**What's new in this version (0.14.1):**
 
-- Nahtloser Wechsel beim Live-Probehören in der Effektbibliothek
-- Aufnahmeknopf in der Projektliste bleibt unten mittig
+- Wiedergabe startet auch bei langen Songs sofort
+- Mischen während der Wiedergabe
+- Spur- und Master-Einstellungen in der Seitenleiste, sofort wirksam
+- Alle Effekte direkt im Projekt hinzufügen
+- Audiodateien über Neue Spur importieren
+- Kleinere Fehlerbehebungen
 
 **Product features:**
 
@@ -122,10 +132,14 @@ IARC questionnaire, app category *All other app types*. Every question about vio
 >
 > Everything stays on your computer. No account and no internet connection needed. My Audio is also available for Android, and projects move between both. My Audio is open source under the MIT license.
 
-**What's new in this version (0.13.2):**
+**What's new in this version (0.14.1):**
 
-- Seamless switching during Live audition in the effect library
-- Record button on the home screen stays centered at the bottom
+- Playback starts at once, also in long songs
+- Mix during playback
+- Track and master settings in a side panel, applied at once
+- Add any effect inside the project
+- Import audio files with New track
+- Minor fixes
 
 **Product features:**
 

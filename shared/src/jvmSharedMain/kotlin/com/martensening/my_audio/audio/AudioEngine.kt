@@ -19,33 +19,98 @@ import java.io.File
  * a prepared mix and the takes heard while recording already sound like the final mix.
  */
 object AudioEngine {
+    /** Opening and closing streams; never held while something renders, so Stop answers at once. */
     private val lock = Mutex()
-    private var preparedMix: Triple<Long, List<Track>, List<EffectSlot>>? = null
+    /** Everything that renders the project's tracks; they share the cleaned takes on disk. */
+    private val renderLock = Mutex()
+    /** Excerpts for auditions are short and do not wait for the mix. */
+    private val previewLock = Mutex()
+    /** The state of the project the engine should play; each different one gets the next version. */
+    private var wanted: Any? = null
+    private var version = 0L
+    /** Version whose complete mix the engine holds, and the one it was given a stream for. */
+    @Volatile private var complete = -1L
+    @Volatile private var streamed = -1L
 
     /**
-     * Renders the mix of the audible tracks (solo, else unmuted) unless the same tracks are already prepared, and
-     * sets the project's master volume for playback.
+     * Makes [project] the state to play and returns its version: work on the mix of an older state ends. Call it in the
+     * order of the changes.
      */
-    suspend fun prepare(project: Project, repository: ProjectRepository) = lock.withLock {
-        NativeAudio.setMasterVolume(project.masterVolume)
-        val key = Triple(project.id, project.tracks, project.masterChain)
-        if (preparedMix == key) return@withLock
-        withContext(Dispatchers.Default) {
-            val tracks = TrackArguments(project, project.audibleTracks, repository)
-            check(NativeAudio.setTracks(tracks.paths, tracks.frames, tracks.parameters, tracks.chains,
-                    tracks.envelopes, tracks.gains, encodeChain(project.masterChain))) {
-                "Could not prepare project mix"
-            }
+    @Synchronized
+    fun announce(project: Project): Long {
+        val state = Triple(project.id, project.audibleTracks.map(::rendered), project.masterChain)
+        if (state != wanted) {
+            wanted = state
+            NativeAudio.announceVersion(++version)
         }
-        preparedMix = key
+        return version
     }
+
+    /** Ends all work on the mix, for example when the project is closed. */
+    @Synchronized
+    fun abandon() {
+        wanted = null
+        NativeAudio.announceVersion(++version)
+    }
+
+    @Synchronized
+    private fun isWanted(candidate: Long) = candidate == version
+
+    /** Whether the complete mix of [project] is ready, so that Play and Record need no preparation. */
+    fun isComplete(project: Project) = announce(project) == complete
+
+    /**
+     * Renders the complete mix of the audible tracks (solo, else unmuted) unless it is there already, and sets the
+     * project's master volume for playback. A running playback crossfades to the new mix. False if the project changed
+     * meanwhile; then the mix of the newer state is wanted.
+     */
+    suspend fun prepare(project: Project, repository: ProjectRepository): Boolean {
+        val own = announce(project)
+        return renderLock.withLock {
+            if (!isWanted(own)) return@withLock false
+            setMasterVolume(project.masterVolume)
+            if (complete == own) return@withLock true
+            val done = withContext(Dispatchers.Default) {
+                val tracks = TrackArguments(project, project.audibleTracks, repository)
+                NativeAudio.setTracks(own, tracks.paths, tracks.frames, tracks.parameters, tracks.chains,
+                    tracks.envelopes, tracks.gains, encodeChain(project.masterChain))
+                    .also { repository.dropOutdatedCaches(project) }
+            }
+            if (done) complete = own
+            check(done || !isWanted(own)) { "Could not prepare project mix" }
+            done
+        }
+    }
+
+    /**
+     * Makes the engine play [project] within moments: with the complete mix if it is ready, else with a stream that is
+     * computed while it is heard. [startFrame] is where the next playback starts; a running one goes on where it is.
+     * [again] gives a new stream also for a state that had one, which ended with its playback.
+     */
+    suspend fun stream(project: Project, repository: ProjectRepository, startFrame: Long, again: Boolean): Boolean {
+        val own = announce(project)
+        setMasterVolume(project.masterVolume)
+        if (complete == own || (streamed == own && !again)) return true
+        streamed = own
+        return withContext(Dispatchers.Default) {
+            val tracks = TrackArguments(project, project.audibleTracks, repository)
+            NativeAudio.streamTracks(own, tracks.paths, tracks.frames, tracks.parameters, tracks.chains,
+                tracks.envelopes, tracks.gains, encodeChain(project.masterChain), startFrame)
+        }
+    }
+
+    /** Only what the mix depends on, so renaming a track renders nothing. */
+    private fun rendered(track: Track) = track.copy(name = "", muted = false, solo = false)
+
+    /** Playback level of the mix; heard at once, also while playing. */
+    fun setMasterVolume(volume: Float) = NativeAudio.setMasterVolume(volume)
 
     /**
      * Writes every track (also muted ones) to [targets] as a mono/stereo WAV from the project start:
      * click and bleed removed as set for the track, latency compensated, no effects, volume or pan.
      */
     suspend fun exportStems(project: Project, repository: ProjectRepository, targets: List<File>): Boolean =
-        lock.withLock {
+        renderLock.withLock {
             withContext(Dispatchers.Default) {
                 val tracks = TrackArguments(project, project.tracks, repository)
                 NativeAudio.exportStems(tracks.paths, tracks.frames, tracks.parameters, tracks.chains, tracks.envelopes,
@@ -59,7 +124,7 @@ object AudioEngine {
      */
     suspend fun exportDawTracks(project: Project, repository: ProjectRepository, renderChains: List<List<EffectSlot>>,
                                 dry: List<File>, wet: List<File>): LongArray? =
-        lock.withLock {
+        renderLock.withLock {
             withContext(Dispatchers.Default) {
                 val tracks = TrackArguments(project, project.tracks, repository)
                 NativeAudio.exportDawTracks(tracks.paths, tracks.frames, tracks.parameters, tracks.chains, tracks.envelopes,
@@ -70,7 +135,7 @@ object AudioEngine {
 
     /** Loudness (LUFS) of the audible mix through the master chain, before the fixed master stage. */
     suspend fun mixLoudness(project: Project, repository: ProjectRepository): Double =
-        lock.withLock {
+        renderLock.withLock {
             if (project.audibleTracks.isEmpty()) return@withLock Double.NEGATIVE_INFINITY
             withContext(Dispatchers.Default) {
                 val tracks = TrackArguments(project, project.audibleTracks, repository)
@@ -84,7 +149,7 @@ object AudioEngine {
      * normalised as the mix does, before its effects. False if the take cannot be read.
      */
     suspend fun previewTrack(project: Project, track: Track, repository: ProjectRepository, startFrame: Long, frames: Long): Boolean =
-        lock.withLock {
+        previewLock.withLock {
             withContext(Dispatchers.Default) {
                 val tracks = TrackArguments(project, listOf(track), repository)
                 NativeAudio.previewTrack(tracks.paths, tracks.frames, tracks.parameters, tracks.chains, tracks.envelopes,
@@ -94,7 +159,7 @@ object AudioEngine {
 
     /** Effect preview source for the master chain: the audible tracks summed, from [startFrame]. */
     suspend fun previewMix(project: Project, repository: ProjectRepository, startFrame: Long, frames: Long): Boolean =
-        lock.withLock {
+        previewLock.withLock {
             if (project.audibleTracks.isEmpty()) return@withLock false
             withContext(Dispatchers.Default) {
                 val tracks = TrackArguments(project, project.audibleTracks, repository)
@@ -219,8 +284,8 @@ object AudioEngine {
         project: Project, repository: ProjectRepository, target: File,
         encode: suspend (samples: FloatArray, sampleRate: Int, channels: Int, target: File) -> Unit
     ): Boolean {
-        prepare(project, repository)
-        val output = lock.withLock {
+        if (!prepare(project, repository)) return false
+        val output = renderLock.withLock {
             applyMetronome(project.metronome, recording = false)
             withContext(Dispatchers.Default) { NativeAudio.renderedMix() }
         }

@@ -23,6 +23,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,7 +66,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** An effect "Add effect" can insert, by its library id (see [EffectLibrary]). */
+/** An effect of the library that can be added to a chain, by its id (see [EffectLibrary]). */
 data class EffectChoice(val id: String) {
     fun create(): ChainEffect = when (id) {
         EffectLibrary.TONE -> ChainEffect.Tone().with(TonePreset.Neutral)
@@ -78,20 +80,6 @@ data class EffectChoice(val id: String) {
         } ?: EffectLibrary.airwindowsName(id).let { name ->
             ChainEffect.Airwindows(name.orEmpty(), AirwindowsCatalog.defaults(name.orEmpty()))
         }
-    }
-
-    companion object {
-        /**
-         * The library selection in the order of the library: My Audio first, then imported amp models and cabinets
-         * by name, then Airwindows by name.
-         */
-        fun of(selection: Set<String>, tones: List<Tone> = ToneLibrary.current?.tones?.value.orEmpty()): List<EffectChoice> =
-            listOf(EffectLibrary.TONE, EffectLibrary.REVERB).filter { it in selection }.map(::EffectChoice) +
-                tones.filter { EffectLibrary.toneId(it.hash) in selection }
-                    .sortedWith(compareBy({ it.kind }, { it.name.lowercase() }))
-                    .map { EffectChoice(EffectLibrary.toneId(it.hash)) } +
-                selection.mapNotNull { id -> EffectLibrary.airwindowsName(id)?.takeIf { AirwindowsCatalog.find(it) != null } }
-                    .sortedBy { it.lowercase() }.map { EffectChoice(EffectLibrary.airwindowsId(it)) }
     }
 }
 
@@ -140,21 +128,28 @@ private class KeyedSlot(val key: Int, val slot: EffectSlot)
  * inserts, each with a drag handle on the left, a check box on the right that bypasses it without
  * losing its settings, and its controls folded out by a tap (one at a time). Reports every change.
  * With an [audition], a folded-out effect can be heard in the chain and compared with and without it.
- * With [presets], saved chains can be loaded (replacing the draft) and non-empty chains saved.
+ * With [presets], saved chains can be loaded (replacing the current one) and non-empty chains saved.
  */
 @Composable
 fun EffectChainEditor(
     chain: List<EffectSlot>,
     onChange: (List<EffectSlot>) -> Unit,
-    choices: List<EffectChoice>,
+    library: EffectLibrary,
     audition: EffectAudition? = null,
+    /** What an effect is auditioned with before it is added. */
+    auditionSource: AuditionSource = SampleAuditionSource,
     /** Offers Live (microphone through the chain); a track's chain, never the master's. */
     live: Boolean = false,
-    presets: ChainPresetLibrary? = null
+    presets: ChainPresetLibrary? = null,
+    /** Index of the slot that is folded out at first; [onExpandedSlot] reports every change. */
+    expandedSlot: Int? = null,
+    onExpandedSlot: (Int?) -> Unit = {}
 ) {
     var nextKey by remember { mutableIntStateOf(chain.size) }
     val slots = remember { chain.mapIndexed { index, slot -> KeyedSlot(index, slot) }.toMutableStateList() }
-    var expanded by remember { mutableStateOf<Int?>(null) }
+    // At first the keys are the indices.
+    var expanded by remember { mutableStateOf(expandedSlot?.takeIf { it in chain.indices }) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     var dragging by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val heights = remember { mutableStateMapOf<Int, Int>() }
@@ -173,6 +168,7 @@ fun EffectChainEditor(
     }
     // Only the folded-out effect can sound; folding it in or dragging stops it.
     LaunchedEffect(expanded) {
+        onExpandedSlot(slots.indexOfFirst { it.key == expanded }.takeIf { it >= 0 })
         if (audition != null && (audition.playing ?: audition.live) != null &&
             (audition.playing ?: audition.live) != expanded) audition.stop()
     }
@@ -209,7 +205,7 @@ fun EffectChainEditor(
                     expanded = expanded == item.key,
                     onToggleExpanded = { expanded = if (expanded == item.key) null else item.key },
                     onCheckedChange = { replace(item.key, item.slot.copy(enabled = it)) },
-                    // Immediate: Cancel discards the whole dialog, and after Done the project change can be undone.
+                    // Immediate: undo brings it back.
                     onRemove = {
                         slots.removeAll { it.key == item.key }
                         if (expanded == item.key) expanded = null
@@ -263,11 +259,9 @@ fun EffectChainEditor(
                 HorizontalDivider()
             }
         }
-        AddEffectButton(full = slots.size >= EffectSlot.MAX_PER_CHAIN, choices = choices) { choice ->
-            val key = nextKey++
-            slots.add(KeyedSlot(key, EffectSlot(choice.create())))
-            expanded = key
-            publish()
+        AddEffectButton(full = slots.size >= EffectSlot.MAX_PER_CHAIN) {
+            audition?.stop()
+            picking = true
         }
         if (presets != null && (presetList.isNotEmpty() || slots.isNotEmpty())) {
             ChainPresetRow(
@@ -284,6 +278,23 @@ fun EffectChainEditor(
                     publish()
                 },
                 onSave = { saveDialogOpen = true }
+            )
+        }
+    }
+    // Over the editor, which keeps its place meanwhile.
+    if (picking) {
+        Dialog(onDismissRequest = { picking = false }, properties = editorDialogProperties()) {
+            LibraryContent(
+                library = library,
+                onBack = { picking = false },
+                auditionSource = auditionSource,
+                onPick = { effect ->
+                    picking = false
+                    val key = nextKey++
+                    slots.add(KeyedSlot(key, EffectSlot(effect)))
+                    expanded = key
+                    publish()
+                }
             )
         }
     }
@@ -460,30 +471,15 @@ private fun SlotHeader(
 }
 
 @Composable
-private fun AddEffectButton(full: Boolean, choices: List<EffectChoice>, onAdd: (EffectChoice) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun AddEffectButton(full: Boolean, onClick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Box {
-            OutlinedButton(onClick = { open = true }, enabled = !full && choices.isNotEmpty()) {
-                Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(Res.string.effect_add), modifier = Modifier.padding(start = 8.dp))
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                choices.forEach { choice ->
-                    DropdownMenuItem(
-                        text = { Text(effectName(choice.id)) },
-                        onClick = {
-                            open = false
-                            onAdd(choice)
-                        }
-                    )
-                }
-            }
+        OutlinedButton(onClick = onClick, enabled = !full) {
+            Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(Res.string.effect_add), modifier = Modifier.padding(start = 8.dp))
         }
-        if (full || choices.isEmpty()) {
+        if (full) {
             Text(
-                if (full) pluralStringResource(Res.plurals.effect_chain_full, EffectSlot.MAX_PER_CHAIN, EffectSlot.MAX_PER_CHAIN)
-                else stringResource(Res.string.effect_choices_empty),
+                pluralStringResource(Res.plurals.effect_chain_full, EffectSlot.MAX_PER_CHAIN, EffectSlot.MAX_PER_CHAIN),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp)

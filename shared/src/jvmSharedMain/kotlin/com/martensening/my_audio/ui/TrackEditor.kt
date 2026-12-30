@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import com.martensening.my_audio.audio.NativeAudio
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,15 +24,25 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import com.martensening.my_audio.data.EffectLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import com.martensening.my_audio.data.ChainPresetLibrary
 import com.martensening.my_audio.data.EffectSlot
@@ -52,7 +59,6 @@ import com.martensening.my_audio.data.NormalizeEffect
 import com.martensening.my_audio.data.ReverbEffect
 import com.martensening.my_audio.data.TonePreset
 import com.martensening.my_audio.data.Track
-import com.martensening.my_audio.data.TrackEffects
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.roundToInt
@@ -70,10 +76,6 @@ fun formatGainDb(gain: Float): String {
 
 private fun Float.roundTo(step: Float) = (this / step).roundToInt() * step
 
-/** Effect dialogs use the screen width (Material still caps a dialog at 560 dp) so sliders get room on phones. */
-private val effectDialogProperties = DialogProperties(usePlatformDefaultWidth = false)
-private val effectDialogModifier = Modifier.padding(horizontal = 16.dp)
-
 /** Formats a pan position as "L 40", "Centre" or "R 40". */
 @Composable
 private fun panText(pan: Float): String {
@@ -85,61 +87,87 @@ private fun panText(pan: Float): String {
     }
 }
 
+/** What the header of a track or master editor offers besides the name; see [EditorHeader]. */
+class EditorTransport(
+    val playing: Boolean,
+    /** Null hides Play, e.g. while nothing is recorded yet. */
+    val onPlay: (() -> Unit)?,
+    val playEnabled: Boolean,
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+    val onUndo: () -> Unit,
+    val onRedo: () -> Unit
+)
+
+/** Play, [title], further [actions] and undo: what is needed while listening and adjusting stays in view. */
+@Composable
+private fun RowScope.EditorHeader(
+    transport: EditorTransport,
+    audition: EffectAudition,
+    title: @Composable RowScope.() -> Unit,
+    actions: @Composable () -> Unit = {}
+) {
+    transport.onPlay?.let { onPlay ->
+        FilledTonalIconButton(
+            onClick = {
+                // The project and an audition would sound on top of each other.
+                audition.stop()
+                onPlay()
+            },
+            enabled = transport.playEnabled,
+            modifier = Modifier.padding(end = 12.dp)
+        ) {
+            Icon(painterResource(if (transport.playing) Res.drawable.ic_stop else Res.drawable.ic_play),
+                contentDescription = stringResource(if (transport.playing) Res.string.action_stop else Res.string.action_play))
+        }
+    }
+    title()
+    actions()
+    // Like in the project's top bar, Redo appears to the left, so Undo keeps its place.
+    if (transport.canRedo) {
+        IconButton(onClick = transport.onRedo) {
+            Icon(painterResource(Res.drawable.ic_redo), contentDescription = stringResource(Res.string.action_redo))
+        }
+    }
+    IconButton(onClick = transport.onUndo, enabled = transport.canUndo) {
+        Icon(painterResource(Res.drawable.ic_undo), contentDescription = stringResource(Res.string.action_undo))
+    }
+}
+
 /**
- * Per-track settings opened by a long press, top to bottom in signal order: the input stage
- * (clean-up, normalisation and timing), the effect chain and the channel (volume, panorama). Every effect
- * can be switched off while keeping its values. Applied when the mix is rendered.
- * [calibratedLatencyFrames] is the current route's calibration, which an uncalibrated take can adopt.
+ * The options of a track in signal order: the input stage (clean-up, normalisation and timing), the effect chain
+ * and the channel (volume, panorama). Every effect can be switched off while keeping its values. Each change goes
+ * to [onEdit] at once and is rendered into the mix.
  */
 @Composable
-fun TrackSettingsDialog(
+fun TrackEditor(
     track: Track,
-    choices: List<EffectChoice>,
-    onSave: (Track) -> Unit,
+    onEdit: ((Track) -> Track) -> Unit,
+    onSolo: () -> Unit,
     onDismiss: () -> Unit,
+    transport: EditorTransport,
+    library: EffectLibrary,
+    /** Changes with undo and redo, which replace the values shown here; see [ProjectUiState.historyRevision]. */
+    revision: Int = 0,
     auditionSource: AuditionSource = SampleAuditionSource,
+    /** The current route's calibration, which an uncalibrated take can adopt. */
     calibratedLatencyFrames: Long? = null,
-    /** Saves the edits like Done and adds a copy below; null hides the action (the empty record track). */
-    onDuplicate: ((Track) -> Unit)? = null,
+    /** Adds a copy below; null hides the action (the empty record track). */
+    onDuplicate: (() -> Unit)? = null,
+    duplicateEnabled: Boolean = true,
     presets: ChainPresetLibrary? = null
 ) {
     val audition = rememberEffectAudition(auditionSource)
-    var name by rememberSaveable { mutableStateOf(track.name) }
     var editingName by rememberSaveable { mutableStateOf(false) }
-    var volume by rememberSaveable { mutableFloatStateOf(track.volume) }
-    var pan by rememberSaveable { mutableFloatStateOf(track.pan) }
-    var removeMetronome by rememberSaveable { mutableStateOf(track.effects.removeMetronome) }
-    var removeBleed by rememberSaveable { mutableStateOf(track.effects.removeBleed) }
-    var normalizeOn by rememberSaveable { mutableStateOf(track.effects.normalize.enabled) }
-    var normalizeDb by rememberSaveable { mutableFloatStateOf(track.effects.normalize.targetDb) }
     var normalizeExpanded by rememberSaveable { mutableStateOf(false) }
-    var chain by remember { mutableStateOf(track.effects.chain) }
-    var latencyMs by rememberSaveable { mutableStateOf(framesToMs(track.latency)) }
-    var offsetMs by rememberSaveable { mutableStateOf(framesToMs(track.shiftFrames)) }
     var timingExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmDuplicate by rememberSaveable { mutableStateOf(false) }
+    var expandedSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     // The empty record track (no audio yet) has no position to adjust.
     val hasAudio = track.fileName.isNotEmpty()
+    LaunchedEffect(revision) { audition.stop() }
 
-    // Unchanged values keep the exact frames; edited ones are whole milliseconds.
-    fun timed(base: Track): Track {
-        val latency = if (latencyMs == framesToMs(track.latency)) track.latency else msToFrames(latencyMs)
-        val shift = if (offsetMs == framesToMs(track.shiftFrames)) track.shiftFrames else msToFrames(offsetMs)
-        return if (latency == track.latency && shift == track.shiftFrames) base else base.withTiming(latency, shift)
-    }
-
-    // A copy, so fields of a newer app version stored with the effects stay.
-    fun currentEffects() = track.effects.copy(
-        removeMetronome = removeMetronome,
-        removeBleed = removeBleed,
-        normalize = NormalizeEffect(normalizeOn, normalizeDb),
-        chain = chain
-    )
-
-    fun edited() = timed(track).copy(name = name.trim().ifEmpty { track.name }, volume = volume, pan = pan,
-        effects = currentEffects())
-
-    // Asked first: the copy appears behind the dialog, so an accidental tap would go unnoticed.
+    // Asked first: the copy appears behind the sheet, so an accidental tap would go unnoticed.
     if (confirmDuplicate && onDuplicate != null) {
         AlertDialog(
             onDismissRequest = { confirmDuplicate = false },
@@ -147,7 +175,7 @@ fun TrackSettingsDialog(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDuplicate = false
-                    onDuplicate(edited())
+                    onDuplicate()
                     onDismiss()
                 }) { Text(stringResource(Res.string.action_duplicate)) }
             },
@@ -157,171 +185,206 @@ fun TrackSettingsDialog(
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = effectDialogModifier,
-        properties = effectDialogProperties,
-        title = {
-            if (editingName) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { editingName = false }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { editingName = true }) {
-                        Icon(painterResource(Res.drawable.ic_edit), contentDescription = stringResource(Res.string.track_rename))
-                    }
-                    if (onDuplicate != null) {
-                        IconButton(onClick = { confirmDuplicate = true }) {
-                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = stringResource(Res.string.track_duplicate))
+    EditorSheet(
+        onDismiss = onDismiss,
+        header = {
+            EditorHeader(
+                transport = transport,
+                audition = audition,
+                title = {
+                    if (editingName) {
+                        key(revision) {
+                            NameField(track.name, onName = { name -> onEdit { it.copy(name = name) } },
+                                onDone = { editingName = false }, modifier = Modifier.weight(1f))
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(onClickLabel = stringResource(Res.string.track_rename)) { editingName = true }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(track.name, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 8.dp).size(18.dp))
                         }
                     }
+                }
+            ) {
+                TrackToggle(
+                    checked = track.solo,
+                    icon = Res.drawable.ic_solo,
+                    description = if (track.solo) Res.string.track_unsolo else Res.string.track_solo,
+                    enabled = true,
+                    onToggle = onSolo
+                )
+            }
+        }
+    ) {
+        SectionTitle(Res.string.track_section_input, top = 0.dp)
+        track.recordedMetronome?.takeIf { it.enabled }?.let { metronome ->
+            CheckRow(
+                title = Res.string.effect_remove_metronome,
+                checked = track.effects.removeMetronome,
+                summary = formatResource(Res.string.effect_remove_metronome_summary, metronome.bpm),
+                onChange = { on -> onEdit { it.copy(effects = it.effects.copy(removeMetronome = on)) } }
+            )
+        }
+        if (track.referenceFileName != null) {
+            CheckRow(
+                title = Res.string.effect_remove_bleed,
+                checked = track.effects.removeBleed,
+                summary = stringResource(Res.string.effect_remove_bleed_summary),
+                onChange = { on -> onEdit { it.copy(effects = it.effects.copy(removeBleed = on)) } }
+            )
+        }
+        // Normalisation stays first: it sets the input level for the effects.
+        val normalize = track.effects.normalize
+        fun setNormalize(change: (NormalizeEffect) -> NormalizeEffect) =
+            onEdit { it.copy(effects = it.effects.copy(normalize = change(it.effects.normalize))) }
+        CheckRow(
+            title = Res.string.effect_normalize,
+            checked = normalize.enabled,
+            summary = formatResource(Res.string.value_dbfs, normalize.targetDb),
+            expanded = normalizeExpanded,
+            onToggleExpanded = { normalizeExpanded = !normalizeExpanded },
+            onChange = { on -> setNormalize { it.copy(enabled = on) } }
+        )
+        if (normalizeExpanded) {
+            ValueSlider(
+                label = stringResource(Res.string.effect_normalize_target),
+                valueText = formatResource(Res.string.value_dbfs, normalize.targetDb),
+                value = normalize.targetDb,
+                range = NormalizeEffect.MIN_TARGET_DB..NormalizeEffect.MAX_TARGET_DB,
+                enabled = normalize.enabled,
+                onChange = { db -> setNormalize { it.copy(targetDb = db.roundTo(0.5f)) } }
+            )
+        }
+        if (hasAudio) {
+            val latencyMs = framesToMs(track.latency)
+            val offsetMs = framesToMs(track.shiftFrames)
+            // Folded by default: one line says where the track sits; tracks are never moved by dragging.
+            TimingRow(
+                summary = if (track.needsLatency) {
+                    formatResource(Res.string.track_timing_summary_missing, formatMs(offsetMs))
+                } else {
+                    formatResource(Res.string.track_timing_summary, formatMs(offsetMs), "$latencyMs ms")
+                },
+                expanded = timingExpanded,
+                onToggle = { timingExpanded = !timingExpanded }
+            )
+            if (timingExpanded) {
+                // An unchanged value keeps its exact frames; edited ones are whole milliseconds.
+                fun setLatency(ms: Int) = onEdit { if (framesToMs(it.latency) == ms) it else it.withTiming(latency = msToFrames(ms)) }
+                if (track.latencyCalibrated) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(stringResource(Res.string.track_latency), style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(1f))
+                        Text("$latencyMs ms", style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    MsField(stringResource(Res.string.track_latency), latencyMs, 0..MAX_LATENCY_MS, onChange = ::setLatency)
+                    calibratedLatencyFrames?.let { frames ->
+                        TextButton(
+                            onClick = { setLatency(framesToMs(frames)) },
+                            enabled = latencyMs != framesToMs(frames),
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(formatResource(Res.string.track_latency_adopt, "${framesToMs(frames)} ms"))
+                        }
+                    }
+                }
+                MsField(stringResource(Res.string.track_offset), offsetMs, -MAX_OFFSET_MS..MAX_OFFSET_MS, signed = true) { ms ->
+                    onEdit { if (framesToMs(it.shiftFrames) == ms) it else it.withTiming(shift = msToFrames(ms)) }
                 }
             }
-        },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                SectionTitle(Res.string.track_section_input, top = 0.dp)
-                track.recordedMetronome?.takeIf { it.enabled }?.let { metronome ->
-                    CheckRow(
-                        title = Res.string.effect_remove_metronome,
-                        checked = removeMetronome,
-                        summary = formatResource(Res.string.effect_remove_metronome_summary, metronome.bpm),
-                        onChange = { removeMetronome = it }
-                    )
-                }
-                if (track.referenceFileName != null) {
-                    CheckRow(
-                        title = Res.string.effect_remove_bleed,
-                        checked = removeBleed,
-                        summary = stringResource(Res.string.effect_remove_bleed_summary),
-                        onChange = { removeBleed = it }
-                    )
-                }
-                // Normalisation stays first: it sets the input level for the effects.
-                CheckRow(
-                    title = Res.string.effect_normalize,
-                    checked = normalizeOn,
-                    summary = formatResource(Res.string.value_dbfs, normalizeDb),
-                    expanded = normalizeExpanded,
-                    onToggleExpanded = { normalizeExpanded = !normalizeExpanded },
-                    onChange = { normalizeOn = it }
-                )
-                if (normalizeExpanded) {
-                    ValueSlider(
-                        label = stringResource(Res.string.effect_normalize_target),
-                        valueText = formatResource(Res.string.value_dbfs, normalizeDb),
-                        value = normalizeDb,
-                        range = NormalizeEffect.MIN_TARGET_DB..NormalizeEffect.MAX_TARGET_DB,
-                        enabled = normalizeOn,
-                        onChange = { normalizeDb = it.roundTo(0.5f) }
-                    )
-                }
-                if (hasAudio) {
-                    // Folded by default: one line says where the track sits; tracks are never moved by dragging.
-                    TimingRow(
-                        summary = if (!track.latencyCalibrated && latencyMs == 0) {
-                            formatResource(Res.string.track_timing_summary_missing, formatMs(offsetMs))
-                        } else {
-                            formatResource(Res.string.track_timing_summary, formatMs(offsetMs), "$latencyMs ms")
-                        },
-                        expanded = timingExpanded,
-                        onToggle = { timingExpanded = !timingExpanded }
-                    )
-                    if (timingExpanded) {
-                        if (track.latencyCalibrated) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                                Text(stringResource(Res.string.track_latency), style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.weight(1f))
-                                Text("$latencyMs ms", style = MaterialTheme.typography.labelLarge)
-                            }
-                        } else {
-                            MsField(stringResource(Res.string.track_latency), latencyMs, 0..MAX_LATENCY_MS) { latencyMs = it }
-                            calibratedLatencyFrames?.let { frames ->
-                                TextButton(
-                                    onClick = { latencyMs = framesToMs(frames) },
-                                    enabled = latencyMs != framesToMs(frames),
-                                    modifier = Modifier.align(Alignment.End)
-                                ) {
-                                    Text(formatResource(Res.string.track_latency_adopt, "${framesToMs(frames)} ms"))
-                                }
-                            }
-                        }
-                        MsField(stringResource(Res.string.track_offset), offsetMs, -MAX_OFFSET_MS..MAX_OFFSET_MS, signed = true) {
-                            offsetMs = it
-                        }
-                    }
-                }
+        }
 
-                SectionTitle(Res.string.track_effects)
-                EffectChainEditor(chain, onChange = { chain = it }, choices = choices, audition = audition,
-                    live = true, presets = presets)
+        SectionTitle(Res.string.track_effects)
+        key(revision) {
+            EffectChainEditor(
+                chain = track.effects.chain,
+                onChange = { chain -> onEdit { it.copy(effects = it.effects.copy(chain = chain)) } },
+                library = library,
+                audition = audition,
+                auditionSource = auditionSource,
+                live = true,
+                presets = presets,
+                expandedSlot = expandedSlot,
+                onExpandedSlot = { expandedSlot = it }
+            )
+        }
 
-                SectionTitle(Res.string.track_section_channel)
-                VolumeSlider(volume) { volume = it }
-                ValueSlider(
-                    label = stringResource(if (track.channels == 2) Res.string.track_balance else Res.string.track_pan),
-                    valueText = panText(pan),
-                    value = pan,
-                    range = -1f..1f,
-                    // Snap to the centre so it is easy to hit again.
-                    onChange = { pan = if (abs(it) < 0.06f) 0f else it.roundTo(0.01f) }
-                )
+        SectionTitle(Res.string.track_section_channel)
+        VolumeSlider(track.volume) { gain -> onEdit { it.copy(volume = gain) } }
+        ValueSlider(
+            label = stringResource(if (track.channels == 2) Res.string.track_balance else Res.string.track_pan),
+            valueText = panText(track.pan),
+            value = track.pan,
+            range = -1f..1f,
+            // Snap to the centre so it is easy to hit again.
+            onChange = { pan -> onEdit { it.copy(pan = if (abs(pan) < 0.06f) 0f else pan.roundTo(0.01f)) } }
+        )
+        if (onDuplicate != null) {
+            TextButton(onClick = { confirmDuplicate = true }, enabled = duplicateEnabled,
+                modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally)) {
+                Icon(painterResource(Res.drawable.ic_copy), contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(stringResource(Res.string.track_duplicate))
             }
+        }
+    }
+}
+
+/** Renames while typing; an empty field keeps the last name. */
+@Composable
+private fun NameField(name: String, onName: (String) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(name, TextRange(name.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            if (it.text.isNotBlank()) onName(it.text.trim())
         },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(edited())
-                onDismiss()
-            }) {
-                Text(stringResource(Res.string.action_done))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } }
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = modifier.focusRequester(focus)
     )
 }
 
 /** Effect chain on the whole mix, followed by the fixed loudness and limiter stage and the playback volume. */
 @Composable
-fun MasterSettingsDialog(
+fun MasterEditor(
     chain: List<EffectSlot>,
     volume: Float,
-    choices: List<EffectChoice>,
-    onSave: (List<EffectSlot>, Float) -> Unit,
+    onChain: (List<EffectSlot>) -> Unit,
+    onVolume: (Float) -> Unit,
     onDismiss: () -> Unit,
+    transport: EditorTransport,
+    library: EffectLibrary,
+    revision: Int = 0,
     auditionSource: AuditionSource = SampleAuditionSource,
     presets: ChainPresetLibrary? = null
 ) {
-    var edited by remember { mutableStateOf(chain) }
-    var editedVolume by remember { mutableStateOf(volume) }
     val audition = rememberEffectAudition(auditionSource)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = effectDialogModifier,
-        properties = effectDialogProperties,
-        title = { Text(stringResource(Res.string.master_title)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                EffectChainEditor(edited, onChange = { edited = it }, choices = choices, audition = audition, presets = presets)
-                VolumeSlider(editedVolume) { editedVolume = it }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(edited, editedVolume)
-                onDismiss()
-            }) {
-                Text(stringResource(Res.string.action_done))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } }
-    )
+    var expandedSlot by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(revision) { audition.stop() }
+    EditorSheet(
+        onDismiss = onDismiss,
+        header = { EditorHeader(transport, audition, title = { SheetTitle(stringResource(Res.string.master_title)) }) }
+    ) {
+        key(revision) {
+            EffectChainEditor(chain, onChange = onChain, library = library, audition = audition, auditionSource = auditionSource,
+                presets = presets, expandedSlot = expandedSlot, onExpandedSlot = { expandedSlot = it })
+        }
+        VolumeSlider(volume, onVolume)
+    }
 }
 
 internal fun reverbPresetName(preset: ReverbEffect.Preset) = when (preset) {

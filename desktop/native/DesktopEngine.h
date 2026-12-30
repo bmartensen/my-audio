@@ -11,6 +11,8 @@
 
 #include "InputChannel.h"
 #include "LiveChain.h"
+#include "MixLoader.h"
+#include "PlaybackMix.h"
 #include "ProjectMix.h"
 #include "StreamPath.h"
 #include "Wav.h"
@@ -62,7 +64,18 @@ public:
 
     static DesktopEngine &instance();
 
-    bool setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+    bool setTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master);
+    /**
+     * Plays the project from a stream until setTracks() has the complete mix of the same [version]; returns within
+     * moments. A running playback crossfades to it, otherwise it is played from [startFrame]. See StreamingMix.
+     */
+    bool streamTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
+                      int64_t startFrame);
+    /** A newer [version] of the project exists: renders of older ones end and are not played. */
+    void announceVersion(int64_t version) { mLoader.announce(version); }
+    MixLoader &loader() { return mLoader; }
+    /** Frees the rendered tracks kept for the next render; the mix itself stays. */
+    void releaseRenderedTracks() { mLoader.releaseTracks(); }
     bool exportStems(const std::vector<TrackSource> &sources, int64_t projectFrames,
                      const std::vector<std::string> &targets);
     bool startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth);
@@ -102,13 +115,17 @@ private:
     void closeDevice();
     /** Closes a dead live-monitoring device (e.g. after a device loss) so a new transport is never blocked. */
     void closeInactiveMonitor();
-    void mix(float *output, int channels, int numFrames, float volume, float *mixOnly);
+    bool play(int64_t version, bool complete, std::unique_ptr<MixSource> mix);
+    void dropStream();
+    void mix(float *output, int channels, int numFrames, GlidingGain &gain, float volumeTarget, float *mixOnly);
     void writerLoop();
-    int64_t mixFrames() const { return static_cast<int64_t>(mMixLeft.size()); }
+    int64_t mixFrames() const { return mMix.frames(); }
 
     std::mutex mLock;
-    std::vector<float> mMixLeft;
-    std::vector<float> mMixRight;
+    PlaybackMix mMix;
+    MixLoader mLoader;
+    int64_t mCompleteVersion = -1;  // version of the complete mix in mMix, -1 for a stream
+    GlidingGain mPlaybackGain;  // audio thread while a stream runs
     void *mDevice = nullptr;  // ma_device, owned
     bool mRecording = false;
     bool mMonitorOnly = false;  // live audition: no mix, no take

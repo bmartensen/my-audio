@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Store listings
+description: How Microsoft Store and Google Play listings are kept in the wiki and updated per release.
+---
+
 # Store listings
 
 How a project keeps its store listings in the wiki, so every submission is reproducible and the listing never drifts from the released product. This page is the optional `store-listings` module of the [harness](../.agents/harness.md); enable it in `PROJECT_GUIDE.md` when the project publishes to app stores. Optional starters (`microsoft-store.md`, `google-play.md`) live in `skeleton-modules/store-listings/.wiki/` in the harness repository.

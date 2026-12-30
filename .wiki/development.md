@@ -1,3 +1,9 @@
+---
+type: Runbook
+title: Development
+description: Tool setup, builds, tests, device checks, signing, release and publish runbooks.
+---
+
 # Development
 
 How to set up, build, test and publish My Audio. Rules for branches, releases and verification are in [repository rules](repository-rules.md).
@@ -48,6 +54,8 @@ An explicit SDK path conflicting with `local.properties` fails with instructions
 
 Manual fallback: install [Temurin 21](https://adoptium.net/temurin/releases/?version=21), [Android command-line tools](https://developer.android.com/studio#command-tools) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/), select the C++ workload, and rerun `-Check`.
 
+A fresh checkout or Git worktree has no `local.properties` and no `.venv`: run `.\setup.ps1` there first.
+
 ## Checks
 
 ```powershell
@@ -61,6 +69,7 @@ Setup selects JAVA_HOME and ANDROID_HOME in the current process. Keep IDE/JDK se
 
 ```powershell
 .\tools\build_desktop_native.ps1
+.\tools\build_desktop_native.ps1 -Test    # the streamed mix against the full render
 .\tools\release_apk.ps1
 .\tools\release_desktop.ps1
 .\gradlew.bat :desktop:run "-PmyAudio.openProject=<id>"
@@ -84,7 +93,7 @@ Only run installation/device commands when authorized for that device. Replaceme
 .\tools\native_tests.ps1 -Test stereo_mix -Device <serial>
 ```
 
-The launch helper waits for the token-specific `Ready` marker under `MyAudioDebug` and reports AndroidRuntime failures. The debug app also takes test commands over adb, answered under the same tag with a state line (transport, tracks, record track, message): `adb shell am broadcast -n com.martensening.my_audio_debug/com.martensening.my_audio.debug.DebugCommandReceiver --es cmd <command>` with `state`, `record`, `stop`, `live --ez on true|false`, `new-track` and `delete-take`. They exist only in the debug source set. Each take logs its stream path, input backlog, xruns and dropped frames under `MyAudioEngine` (`Take start`, `Take stop`).
+The launch helper waits for the token-specific `Ready` marker under `MyAudioDebug` and reports AndroidRuntime failures. The debug app also takes test commands over adb, answered under the same tag with a state line (transport, tracks, record track, message): `adb shell am broadcast -n com.martensening.my_audio_debug/com.martensening.my_audio.debug.DebugCommandReceiver --es cmd <command>` with `state`, `play`, `seek --ei seconds <n>`, `mute --ei track <index>`, `record`, `stop`, `live --ez on true|false`, `new-track` and `delete-take`. They exist only in the debug source set. Each take logs its stream path, input backlog, xruns and dropped frames under `MyAudioEngine` (`Take start`, `Take stop`).
 
 Release and debug builds also keep a **transport log**: every Play and Record start and stop with its reason (`requested`, `end of project`, `dropouts`, `stream lost`, `devices changed`, `audio focus lost`, `ended by the system`), duration, stream path and counters (xruns of output and input, largest backlog, frames read ahead, dropped frames, stream error). It is `logs/transport.log` (and the previous `transport.log.1`, 256 KB each) in `Android/data/<application ID>/files` on Android, read with `adb pull /sdcard/Android/data/com.martensening.my_audio/files/logs .work/logs` (debug: `com.martensening.my_audio_debug`), and in *Documents/My Audio/logs* on Windows. A start without a stop means the process ended during the transport. Logs are personal data: copy them only into the ignored `.work/`. Native tests compile through the pinned NDK and run in `/data/local/tmp`, without changing app projects. Effect tests compile the large Airwindows catalogue. Latency measurements need real hardware; emulator audio timing says nothing about real devices. Shared setlist notes need two physical Android phones with Google Play services: an emulator can open a setlist for joining and search, but emulators do not find each other over Nearby Connections. `SetlistShareTest` covers the message protocol without devices.
 
@@ -219,7 +228,7 @@ Steps run on `develop` by `release` before opening `Release <version>` (builds a
 
 ## Publish
 
-Targets distributed from an already-tagged `v<version>` by `publish` (detailed commands and checks in [publishing a version](site-publication.md#publishing-a-version)):
+Targets that `release` offers after tagging `v<version>`, each with explicit confirmation (detailed commands and checks in [publishing a version](site-publication.md#publishing-a-version)):
 
 - **`github`** (automated): build signed Android APK, Windows MSI/MSIX and checksums from the tagged commit, verify the matching Temurin full source archive, and publish via `tools/publish_github_release.ps1`.
 - **`pages`** (PR `Follow-up <version>`): update download links and guide screenshots in `docs/` on `develop`, then merge a `Follow-up <version>` pull request into `main` once the GitHub release assets are live.

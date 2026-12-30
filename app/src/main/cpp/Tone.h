@@ -149,14 +149,15 @@ inline void applyStereoCompressor(std::vector<float> &left, std::vector<float> &
     applyCompressorChannels(left, &right, amount, sampleRate);
 }
 
-inline void normalizeStereoPeak(std::vector<float> &left, std::vector<float> &right, float targetDb) {
+inline float normalizeStereoPeak(std::vector<float> &left, std::vector<float> &right, float targetDb) {
     float peak = 0.0f;
     for (float sample : left) peak = std::max(peak, std::fabs(sample));
     for (float sample : right) peak = std::max(peak, std::fabs(sample));
-    if (peak < 1e-9f) return;
+    if (peak < 1e-9f) return 1.0f;
     const float gain = std::pow(10.0f, targetDb / 20.0f) / peak;
     for (float &sample : left) sample *= gain;
     for (float &sample : right) sample *= gain;
+    return gain;
 }
 
 /** Stereo balance attenuates only the opposite channel; centre is transparent, no crossfeed. */

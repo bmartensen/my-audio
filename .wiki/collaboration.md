@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Collaboration principles
+description: Conduct, credits, use of assistants, privacy and honest reporting.
+---
+
 # Collaboration principles
 
 These rules apply to everyone working on this project, with or without an assistant. This page belongs to the [harness](../.agents/harness.md).
@@ -16,12 +22,9 @@ These rules apply to everyone working on this project, with or without an assist
 
 ## Assistants
 
-- Assistants are tools. The human contributor reviews every change and is responsible for it.
-- Assistants commit, push, release or publish only when explicitly asked or through the `wrap`, `release` or `publish` workflows, never on their own initiative.
-- Product code, documentation and commit messages carry no agent/model authorship credits.
+Assistants are tools. The human contributor reviews every change and is responsible for it. What assistants may do on their own is in [AGENTS.md](../AGENTS.md).
 
 ## Privacy and honesty
 
-- Personal data, private paths, credentials and other people's contact details stay out of the repository. Public author and product contact details are intentional.
-- The wiki is public and describes the product and the repository, never the state of a contributor's devices, installations or test runs.
+- Personal data, private paths, credentials and other people's contact details stay out of the repository and its issues. Public author and product contact details are intentional.
 - Report what was verified and how. A build is not a manual check; an emulator is not a real device.

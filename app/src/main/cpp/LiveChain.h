@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 
+#include "EffectStages.h"
 #include "ProjectMix.h"
 
 namespace myaudio {
@@ -32,10 +33,8 @@ public:
     /** [input] mono, [frames] <= kMaxFrames; writes the processed stereo signal to [left]/[right]. */
     void process(const float *input, float *left, float *right, int frames);
 
-    class Stage;
-
 private:
-    std::vector<std::unique_ptr<Stage>> mStages;
+    std::vector<std::unique_ptr<EffectStage>> mStages;
     bool mSilent;
     float mGainLeft = 1.0f;
     float mGainRight = 1.0f;

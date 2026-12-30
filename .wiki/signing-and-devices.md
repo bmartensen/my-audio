@@ -1,3 +1,9 @@
+---
+type: Rules
+title: Signing and devices
+description: Rules for release signing and for installing builds on physical devices.
+---
+
 # Signing and devices
 
 Rules for projects that sign release packages or install builds on physical devices. This page is the optional `signing-and-devices` module of the [harness](../.agents/harness.md); enable it in `PROJECT_GUIDE.md` if the project builds signed packages or deploys to devices.

@@ -20,15 +20,24 @@ WIDTH = 540    # published width: half the phone's pixels, sharp on most screens
 # Full-screen views: (top, bottom) in phone pixels, or (left, top, right, bottom) for a part of a dialog.
 BOXES = {
     'project': (TOP, BOTTOM),
-    'project-record-track': (795, 1830),
-    'effect-preview': (42, 870, 1038, 1300),
+    'project-record-track': (660, 1810),
+    'new-track': (1310, 1830),
+    'effect-preview': (840, 1255),
     'envelope': (TOP, 2120),
     'notes': (170, 1260),
     'share': (TOP, 1000),
     'settings': (TOP, 1860),
     'calibration': (TOP, 1520),
     'library': (TOP, 1485),
-    'library-preview': (815, 1285),
+    'library-preview': (790, 1250),
+    'add-effect': (TOP, 1485),
+    # Sheets from their upper edge on; the top depends on their content.
+    'track-settings': (376, BOTTOM),
+    'effect-reverb': (TOP, BOTTOM),
+    'effect-airwindows': (TOP, BOTTOM),
+    'master': (1408, BOTTOM),
+    'metronome': (1092, BOTTOM),
+    'project-settings': (1108, BOTTOM),
 }
 # Landscape views: (left, top, right, bottom) between the camera cutout, status bar and navigation bar.
 LANDSCAPE = (140, 80, 2290, 1080)
@@ -37,11 +46,9 @@ LANDSCAPE = (140, 80, 2290, 1080)
 HOME_BANDS = [(TOP, 1282), (1950, 2275)]
 # Stacked views by name: the home screen, and the setlist with its songs (three entries) and the Play transport.
 STACKED = {'home': HOME_BANDS, 'setlist': [(TOP, 1000), (1820, 2260)]}
-# Dialogs over a dimmed screen: wide effect dialogs (screen width minus margins) and standard dialogs.
-WIDE = (42, 1038, 82)      # dialog left, dialog right, column inside its padding
+# Dialogs over a dimmed screen: dialog left, dialog right, column inside its padding.
 NARROW = (120, 958, 160)
-DIALOGS = {'track-settings': WIDE, 'effect-reverb': WIDE, 'master': WIDE, 'effect-airwindows': WIDE,
-           'metronome': NARROW, 'project-settings': NARROW, 'tuner': NARROW}
+DIALOGS = {'new': NARROW, 'tuner': NARROW}
 # Fixed (left, top, right, bottom): short warnings, also on top of another dialog where detection does not fit.
 FIXED = {'live-warning': (158, 988, 921, 1482), 'setlist-share': (172, 983, 908, 1488)}
 

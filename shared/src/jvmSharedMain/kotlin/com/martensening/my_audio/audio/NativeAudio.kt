@@ -23,14 +23,25 @@ object NativeAudio {
                                        inputChannel: Int): DoubleArray
 
     /**
-     * Loads mono/stereo 16-bit WAV tracks and renders the mix with their processing; fails while a stream
-     * is running. Per track, [paths] holds take, reference and clean-cache path ("" = none),
+     * Loads mono/stereo 16-bit WAV tracks and renders the mix with their processing. A running playback crossfades to
+     * it; fails during a take, and gives up without a result once [announceVersion] named a newer [version]. Per track, [paths] holds take, reference and clean-cache path ("" = none),
      * [frames] offset and count-in frames, [parameters] five values: gain, metronome bpm (0 = keep click),
      * metronome volume, normalisation target dB (NaN = off), pan; [chains] the encoded effect chain
      * (see `AudioEngine.encodeChain`). [master] is the encoded chain on the whole mix.
      */
-    external fun setTracks(paths: Array<String>, frames: LongArray, parameters: FloatArray, chains: Array<FloatArray>,
+    external fun setTracks(version: Long, paths: Array<String>, frames: LongArray, parameters: FloatArray, chains: Array<FloatArray>,
                            envelopes: Array<LongArray>, envelopeGains: Array<FloatArray>, master: FloatArray): Boolean
+
+    /**
+     * Plays the project from a stream computed while it is heard, until [setTracks] has the complete mix of the same
+     * [version]; the other arguments are the same. Returns within moments; the next playback starts at [startFrame].
+     */
+    external fun streamTracks(version: Long, paths: Array<String>, frames: LongArray, parameters: FloatArray,
+                              chains: Array<FloatArray>, envelopes: Array<LongArray>, envelopeGains: Array<FloatArray>,
+                              master: FloatArray, startFrame: Long): Boolean
+
+    /** The project changed to [version]; work on older ones ends. */
+    external fun announceVersion(version: Long)
 
     /** Cleaned, aligned WAV per track, preserving mono/stereo (same layout as [setTracks]); blocks. */
     external fun exportStems(paths: Array<String>, frames: LongArray, parameters: FloatArray, chains: Array<FloatArray>,
@@ -94,6 +105,9 @@ object NativeAudio {
 
     /** Playback level of the mix (linear); the click, the monitored input and rendered mixes keep theirs. */
     external fun setMasterVolume(volume: Float)
+
+    /** Frees the rendered tracks the engine keeps to render the next change faster. */
+    external fun releaseRenderedTracks()
 
     /** Exactly what playback would output (mix plus audible click); empty while a stream runs. */
     external fun renderedMix(): FloatArray

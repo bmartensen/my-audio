@@ -30,6 +30,9 @@ ToneFileInfo inspectToneFile(const std::string &path, ToneKind kind);
  */
 int loadTone(const std::string &path, ToneKind kind);
 
+/** The file behind a handle, which unlike the handle stays the same between runs; empty for an unknown one. */
+std::string tonePath(int handle);
+
 /**
  * One running amp model or cabinet for a mono or stereo signal, for offline rendering and live monitoring
  * alike, so both sound identical. Create it outside the audio thread; process() never allocates.

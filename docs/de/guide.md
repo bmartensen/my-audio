@@ -54,16 +54,21 @@ Kopfhörer sind beim Überspielen und Mithören immer die beste Wahl.
 
 - **Projektkarte:** Tippen öffnet das Projekt. Darunter stehen die Zahl der Spuren und die Länge. Der Stift benennt das Projekt um, der Papierkorb löscht es mit allen Aufnahmen.
 - **Aufnahmeknopf (rot):** legt ein Projekt mit Datum und Uhrzeit als Namen an und startet die erste Aufnahme.
-- **Neu** unter der Liste legt ein leeres **Projekt** oder eine [**Setlist**](#setlists) an. Unter Android trittst du hier auch einer Setlist bei.
+- **Neu** unter der Liste legt ein leeres **Projekt** oder eine [**Setlist**](#setlists) an. Unter Android trittst du hier auch einer Setlist bei. **Importieren** öffnet eine [Datei](#projekte-importieren).
 - **Effekt-Bibliothek** (Wellensymbol): alle Effekte zum Ausprobieren und Auswählen, siehe [Effekt-Bibliothek](#effekt-bibliothek).
-- **Projekt importieren** (Pfeil nach unten): öffnet eine ZIP-Datei. Eine Sicherung aus **Teilen → Projekt sichern** wird als Projekt wiederhergestellt. Eine gezippte SoundCraft-Sitzung wird zu einem Projekt mit allen Spuren an ihren Positionen. Ein ZIP mit Audiodateien (MP3, Ogg, WAV) wird zu einem neuen Projekt mit einer Spur je Datei. Eine führende Nummer im Dateinamen („01 Drums.wav“) bestimmt die Reihenfolge.
 - **Einstellungen** (Zahnrad): Geräte, Audiopuffer, Einmessung und Infos.
+
+### Projekte importieren
+
+<img class="shot dialog" src="{{ '/images/new.png' | relative_url }}" alt="Neu mit Projekt, Setlist, Setlist beitreten und Importieren">
+
+**Neu → Importieren** öffnet eine ZIP-Datei. Eine Sicherung aus **Teilen → Projekt sichern** wird als Projekt wiederhergestellt. Eine gezippte SoundCraft-Sitzung wird zu einem Projekt mit allen Spuren an ihren Positionen. Ein ZIP mit Audiodateien (MP3, Ogg, WAV) wird zu einem neuen Projekt mit einer Spur je Datei. Eine führende Nummer im Dateinamen („01 Drums.wav“) bestimmt die Reihenfolge.
 
 ## Projektansicht
 
 <img class="shot" src="{{ '/images/project.png' | relative_url }}" alt="Projektansicht">
 
-Oben stehen **Zurück**, der Projektname, **Rückgängig**, **Notizen**, **Teilen** und **Projekteinstellungen**. **Rückgängig** nimmt jede Änderung im Projekt zurück, auch eine Aufnahme oder eine gelöschte Spur, solange das Projekt offen ist. Danach erscheint links daneben **Wiederholen**. Darunter folgen:
+Oben stehen **Zurück**, der Projektname, **Rückgängig**, **Notizen**, **Teilen** und **Projekteinstellungen**. **Rückgängig** nimmt jede Änderung im Projekt zurück, auch eine Aufnahme oder eine gelöschte Spur, solange das Projekt offen ist. Das geht auch während der Wiedergabe. Danach erscheint links daneben **Wiederholen**. Darunter folgen:
 
 - **Hinweis zur Einmessung**, falls die gewählten Geräte noch nicht eingemessen sind.
 - **Master:** die Effekte auf dem ganzen Mix. Tippen öffnet sie (siehe [Master](#master)).
@@ -88,13 +93,16 @@ Jede Karte zeigt eine Aufnahme auf der gemeinsamen Zeitachse:
 
 Die Wellenform steht auf der gemeinsamen Zeitachse des Projekts. Ihre leicht hinterlegte Fläche reicht vom Einsatz der Spur bis zu ihrem Ende, so siehst du auch einen verschobenen Beginn.
 
-Ein langer Druck auf die Karte öffnet die [Spur-Einstellungen](#spur-einstellungen). Während der Wiedergabe springst du durch Tippen auf eine Wellenform an diese Stelle. Im Stillstand setzt Tippen die Startmarke.
+Tippen auf die Karte öffnet die [Spur-Einstellungen](#spur-einstellungen). Während der Wiedergabe springst du durch Tippen auf eine Wellenform an diese Stelle. Im Stillstand setzt Tippen die Startmarke.
 
 ## Die Aufnahmespur
 
-Mit **Neue Spur** unter den Spuren bereitest du eine leere Aufnahmespur für den nächsten Take vor, auch in einem Projekt ohne Aufnahmen. Sie zeigt **Leer**, und du kannst das Instrument schon vor der Aufnahme einstellen. Der nächste Take landet in dieser Spur.
+<img class="shot" src="{{ '/images/new-track.png' | relative_url }}" alt="Neue Spur mit leerer Spur und Audiodatei">
 
-- **Effekte** (Wellensymbol) oder langer Druck öffnet ihre Einstellungen: Name, Effekte, Lautstärke und Panorama.
+Unter **Neue Spur** wählst du **Audiodatei**, um eine MP3-, Ogg- oder WAV-Datei als neue Spur ab Projektanfang zu importieren (mono oder stereo), oder **Leere Spur**. Eine leere Aufnahmespur bereitet den nächsten Take vor, auch in einem Projekt ohne Aufnahmen. Sie zeigt **Leer**, und du kannst das Instrument schon vor der Aufnahme einstellen. Der nächste Take landet in dieser Spur.
+
+- Tippen öffnet ihre Einstellungen: Name, Effekte, Lautstärke und Panorama.
+- **Audiodatei importieren** darunter fügt eine Datei als weitere Spur ein.
 - **Stumm** bedeutet bei der leeren Aufnahmespur: Das Mikrofon wird beim Aufnehmen nicht mitgehört. Hebst du die Stummschaltung auf, steht **Mithören** auf der Karte, und du hörst dich beim Aufnehmen durch ihre Effekte (siehe [Live mithören](#live-mithören)).
 
 Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann beginnt die neue Spur mit den Standardeinstellungen, ohne Effekte.
@@ -108,6 +116,8 @@ Du kannst auch ohne vorbereitete Spur direkt auf **Aufnehmen** tippen. Dann begi
 - Mit einem USB-Interface mit zwei Eingängen erscheint unter der Zeit die Wahl **Eingang 1**, **Eingang 2** oder **Eingang 1 und 2 gemischt**. Aufnahmen sind immer mono.
 - Manche Interfaces geben trotz mehrerer Eingänge nur den ersten an My Audio weiter, dann wird nur dieser aufgenommen. Bleibt eine Aufnahme über einen anderen Eingang still, prüfe, ob dein Interface eine „Combine“-Funktion hat, die die Eingänge auf den ersten legt – oft in der Software des Herstellers am Computer.
 
+**Mischen beim Hören:** **Solo**, **Stumm** und alle Einstellungen von Spuren und Master lassen sich während der Wiedergabe ändern. Du hörst jede Änderung nach einem kurzen Moment.
+
 Aufnahmen werden immer ohne Effekte gespeichert. Effekte, Lautstärke und Verlauf wirken nur beim Abspielen und Teilen – du kannst sie jederzeit ändern.
 
 Auf Android bleibt der Bildschirm beim Aufnehmen und Abspielen an. Schaltest du ihn aus, läuft beides mit Benachrichtigung im Hintergrund weiter. Hält My Audio unerwartet an, nennt eine Zeile den Grund, etwa „Gestoppt: Audiogeräte geändert.“ Sie bleibt stehen, bis du darauf tippst.
@@ -116,7 +126,9 @@ Auf Android bleibt der Bildschirm beim Aufnehmen und Abspielen an. Schaltest du 
 
 <img class="shot" src="{{ '/images/track-settings.png' | relative_url }}" alt="Spur-Einstellungen">
 
-Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Der **Stift** benennt die Spur um, **Spur duplizieren** daneben legt nach einer Rückfrage eine Kopie mit denselben Aufnahmen und Einstellungen direkt darunter an. **Fertig** übernimmt, **Abbrechen** verwirft alle Änderungen.
+Tippen auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. Jede Änderung gilt sofort. Wische nach unten oder tippe daneben, um sie zu schließen.
+
+Oben bleiben die wichtigsten Knöpfe stehen: **Abspielen**, der Name (Tippen benennt die Spur um), **S – Solo** und **Rückgängig**. **Spur duplizieren** ganz unten legt nach einer Rückfrage eine Kopie mit denselben Aufnahmen und Einstellungen direkt darunter an.
 
 **Eingang**
 - **Metronom entfernen** – nur bei Takes, die mit hörbarem Klick aufgenommen wurden: rechnet den mitaufgenommenen Klick heraus.
@@ -125,12 +137,14 @@ Ein langer Druck auf eine Spur öffnet ihre Einstellungen in Signalreihenfolge. 
 - **Timing** – **Versatz** verschiebt die Spur in Millisekunden, mit **−** und **+** oder per Eingabe. **Latenz** zeigt den eingemessenen Ausgleich. Bei einer Spur ohne Einmessung trägst du ihn selbst ein oder übernimmst mit **Einmessung übernehmen** die aktuelle Messung.
 
 **Effekte** – bis zu sechs, von oben nach unten durchlaufen:
-- **Effekt hinzufügen** bietet die in der [Bibliothek](#effekt-bibliothek) ausgewählten Effekte an.
+- **Effekt hinzufügen** öffnet alle Effekte mit Suche und Probehören, deine Favoriten zuerst. **+** fügt den Effekt mit den eingestellten Reglern ein.
 - **Vorlage speichern** legt die aktuelle Kette unter einem Namen ab, **Vorlage laden** übernimmt eine gespeicherte Kette für Spuren oder den Master.
 - **Griff links** (zwei Striche): ziehen ändert die Reihenfolge.
 - **Häkchen:** schaltet den Effekt aus, ohne seine Einstellungen zu verlieren.
 - **Papierkorb:** entfernt den Effekt.
 - Tippen auf den **Namen** klappt den Effekt mit seinen Reglern auf.
+
+<img class="shot" src="{{ '/images/add-effect.png' | relative_url }}" alt="Effekt hinzufügen mit Favoriten">
 
 **Kanal**
 - **Lautstärke** von −60 dB bis +6 dB, ganz links stumm.
@@ -188,9 +202,9 @@ My Audio kann dein Mikrofon in Echtzeit durch Effekte schicken, während du spie
 
 ## Master
 
-<img class="shot dialog" src="{{ '/images/master.png' | relative_url }}" alt="Master-Effekte">
+<img class="shot" src="{{ '/images/master.png' | relative_url }}" alt="Master-Effekte">
 
-Der Master bearbeitet den ganzen Mix – mit derselben Effektkette wie eine Spur, aber ohne Eingang und Kanal. Danach folgt immer eine feste Endstufe: Lautheit auf −14 LUFS und ein Begrenzer bei −1 dBFS. So klingen geteilte Mixe gleich laut.
+Tippen auf den **Master** öffnet seine Effekte. Er bearbeitet den ganzen Mix – mit derselben Effektkette wie eine Spur, aber ohne Eingang und Kanal. Danach folgt immer eine feste Endstufe: Lautheit auf −14 LUFS und ein Begrenzer bei −1 dBFS. So klingen geteilte Mixe gleich laut.
 
 **Lautstärke** regelt, wie laut die Spuren beim Abspielen und Aufnehmen klingen, etwa passend zum Mithören. Geteilte Mixe bleiben davon unberührt.
 
@@ -218,7 +232,7 @@ Das Notizsymbol oben zeigt den Songtext des Projekts anstelle der Spuren.
 
 ## Metronom
 
-<img class="shot dialog" src="{{ '/images/metronome.png' | relative_url }}" alt="Metronom-Einstellungen">
+<img class="shot" src="{{ '/images/metronome.png' | relative_url }}" alt="Metronom-Einstellungen">
 
 - **Metronom an:** Der Klick ist beim Aufnehmen zu hören und zählt einen Takt vor.
 - **Auch bei Wiedergabe:** Klick auch beim Abspielen.
@@ -229,9 +243,8 @@ Einen mitaufgenommenen Klick kann **Metronom entfernen** in den Spur-Einstellung
 
 ## Projekteinstellungen
 
-<img class="shot dialog" src="{{ '/images/project-settings.png' | relative_url }}" alt="Projekteinstellungen">
+<img class="shot" src="{{ '/images/project-settings.png' | relative_url }}" alt="Projekteinstellungen">
 
-- **Spur importieren:** eine MP3-, Ogg- oder WAV-Datei als neue Spur ab Projektanfang (mono oder stereo).
 - **Gitarrenstimmgerät:** siehe [Stimmgerät](#stimmgerät).
 - **Notizen mitlaufen lassen:** Abspielen und Aufnehmen starten oben in den Notizen. Nach vier Zeilen rollt der Text weiter, Tempo 0,5 bis 20 s pro Zeile.
 - **Vorlauf vor der Aufnahme:** ein stiller Countdown von 1 bis 30 s, um dich ans Instrument zu setzen.
@@ -269,7 +282,7 @@ Bandmitglieder lesen die Notizen auf ihren eigenen Telefonen mit, ohne Internet.
 - **OGG teilen:** genau das, was **Abspielen** hören lässt, als Stereo-Ogg/Opus – klein genug für Messenger.
 - **MP3 teilen:** derselbe Mix als MP3, für jeden Player und jedes Upload-Formular.
 - **Einzelspuren:** jede Spur als bereinigte WAV-Datei ab Projektanfang, ohne Effekte, Lautstärke und Panorama, in einem ZIP – zum Weiterarbeiten in einer DAW.
-- **Projekt sichern:** das ganze Projekt mit allen Originalaufnahmen und Einstellungen als ZIP. **Projekt importieren** auf der Startseite stellt es wieder her, auch auf einem anderen Gerät.
+- **Projekt sichern:** das ganze Projekt mit allen Originalaufnahmen und Einstellungen als ZIP. **Neu → Importieren** auf der Startseite stellt es wieder her, auch auf einem anderen Gerät.
 - **SoundCraft:** das Projekt als Sitzung für die Desktop-DAW SoundCraft, als ZIP (siehe [SoundCraft](#soundcraft)).
 
 ## SoundCraft
@@ -280,7 +293,7 @@ Bandmitglieder lesen die Notizen auf ihren eigenen Telefonen mit, ohne Internet.
 - Jede Spur liegt dort an ihrer Stelle im Song, mit Lautstärke, Panorama, Stummschaltung und Lautstärkeverlauf.
 - **EQ (My Audio)** mit **Kompressor** und **Hall (My Audio)** werden zu den passenden SoundCraft-Effekten und bleiben einstellbar. Sie klingen dort ähnlich, aber nicht exakt gleich.
 - Airwindows-Effekte, Amp-Modelle und Boxen gibt es in SoundCraft nicht. Sie sind in die Spur eingerechnet, die unbearbeitete Aufnahme liegt in der Playlist „Dry“ daneben.
-- Zurück aufs Telefon: Speichere die Sitzung in SoundCraft, packe ihren Ordner als ZIP und öffne es mit **Projekt importieren**. Jede Spur behält ihre Position, auch wenn du dort Clips verschoben hast. Danach nimmst du weiter auf, fügst Effekte hinzu und exportierst die Sitzung erneut.
+- Zurück aufs Telefon: Speichere die Sitzung in SoundCraft, packe ihren Ordner als ZIP und öffne es mit **Neu → Importieren**. Jede Spur behält ihre Position, auch wenn du dort Clips verschoben hast. Danach nimmst du weiter auf, fügst Effekte hinzu und exportierst die Sitzung erneut.
 - Was My Audio nicht übernehmen kann, etwa fremde Plugins oder MIDI-Spuren, steht danach in den **Notizen** des Projekts.
 
 Wechselst du auf ein neues Android-Telefon, nimmt die Datenübertragung von Android deine Projekte und die Effekt-Bibliothek mit. Auf dem neuen Telefon misst du neu ein.
@@ -294,9 +307,9 @@ Wechselst du auf ein neues Android-Telefon, nimmt die Datenübertragung von Andr
 
 Die Bibliothek enthält **EQ (My Audio)**, **Hall (My Audio)**, deine importierten Amp-Modelle und Boxen und 478 Airwindows-Effekte.
 
-- **Suchen** nach Name oder Beschreibung, **Filter** nach **Alle**, **Ausgewählt** oder Kategorie.
+- **Suchen** nach Name oder Beschreibung, **Filter** nach **Alle**, **Favoriten** oder Kategorie.
 - Tippen auf einen **Effekt** klappt ihn mit Beschreibung und Reglern auf. **▶** spielt ihn sofort an. Aufgeklappt gibt es **Probehören** und **Live** mit **Mit / Ohne**.
-- Das **Häkchen** wählt einen Effekt für **Effekt hinzufügen** in den Spuren aus.
+- Der **Stern** macht einen Effekt zum Favoriten. Favoriten stehen bei **Effekt hinzufügen** in den Spuren oben.
 - **Effektketten** zeigt deine gespeicherten Vorlagen. Tippen klappt eine Kette für **Probehören**, **Live**, **Umbenennen** und **Löschen** auf.
 
 ## Amp-Modelle und Boxen
@@ -305,7 +318,7 @@ Ein Amp-Modell ist ein Profil eines echten Verstärkers oder Pedals, gelernt mit
 
 Unter **Amp-Modelle und Boxen** in der Bibliothek holst du dir solche Profile (*.nam*) und Impulsantworten (*.wav*) in die App, zum Beispiel von [TONE3000](https://www.tone3000.com). Lade sie im Browser herunter und tippe auf **Importieren**. Eine heruntergeladene ZIP-Datei kannst du direkt auswählen, die App übernimmt alle Profile und Impulsantworten daraus.
 
-- Importierte Tones sind gleich ausgewählt und stehen unter **Effekt hinzufügen** bereit, live und beim Abspielen.
+- Importierte Tones sind gleich Favoriten und stehen unter **Effekt hinzufügen** oben. Sie wirken live und beim Abspielen.
 - Ein Amp-Modell hat **Eingang** und **Ausgang**, beide Arten haben **Pegel ausgleichen**.
 - **Tone entfernen** löscht ihn von diesem Gerät. Projekt-Sicherungen enthalten die verwendeten Tones.
 - Beachte die Lizenz, die auf der Seite des jeweiligen Tones steht, wenn du Aufnahmen damit veröffentlichst.
@@ -335,7 +348,7 @@ Jedes Gerät braucht etwas Zeit, bis ein Ton aus dem Lautsprecher kommt und wied
 ## Windows
 
 Die Windows-Version hat dieselben Funktionen und denselben Aufbau, bedient mit Maus und Tastatur:
-- Ein Rechtsklick auf eine Spur oder den **Master** öffnet ihre Einstellungen, wie langes Drücken.
+- Einstellungen von Spuren, Master, Metronom und Projekt öffnen sich am rechten Rand. **Esc** oder ein Klick daneben schließt sie.
 - Geräte, Audiopuffer und Einmessung liegen im Einstellungsdialog (Zahnrad).
 - Projekte liegen unter *Dokumente/My Audio*. ZIP- und Audiodateien lassen sich auch per Drag-and-drop importieren, mehrere auf einmal. Jedes ZIP wird ein Projekt, zusammen abgelegte Audiodateien werden ein Projekt mit einer Spur je Datei. Speichern und Teilen öffnen einen Speichern-Dialog.
 - **Strg+Z** nimmt eine Änderung zurück, **Strg+Y** stellt sie wieder her.

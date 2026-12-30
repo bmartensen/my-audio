@@ -1,3 +1,9 @@
+---
+type: Reference
+title: Bleed-removal model and audio-quality evidence
+description: Signal model of bleed removal, measurements on the reference device and their limits.
+---
+
 # Bleed-removal model and audio-quality evidence
 
 The current cleanup cache uses version 4. It combines a short reference FIR, clipping-aware estimation and conservative local level tracking. Raw takes and references remain immutable; no timing shift or noise gate is applied. New takes default to cleanup disabled, with the recorded reference retained for optional processing.

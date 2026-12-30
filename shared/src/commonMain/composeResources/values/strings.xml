@@ -71,6 +71,12 @@
     </plurals>
     <string name="record_track_empty">Empty</string>
     <string name="record_track_add">New track</string>
+    <string name="new_track_empty">Empty track</string>
+    <string name="new_track_empty_summary">For the next take</string>
+    <string name="new_track_audio">Audio file</string>
+    <string name="new_track_audio_summary">From this device</string>
+    <string name="import_audio">Import audio file</string>
+    <string name="track_options">Options</string>
     <string name="record_track_monitoring">Monitoring</string>
     <string name="live_start">Live</string>
     <string name="live_stop">Stop live</string>
@@ -171,12 +177,13 @@
     <string name="effect_unavailable_summary">This app version lacks the effect. It stays stored but makes no sound.</string>
     <string name="effect_requires_newer">Requires a newer version</string>
     <string name="effect_requires_newer_summary">A newer version of My Audio added this effect. It stays stored but makes no sound here; update the app to hear and edit it.</string>
-    <string name="effect_choices_empty">Select effects in the library on the home screen</string>
     <string name="effect_reset">Default values</string>
     <string name="library_title">Effect library</string>
     <string name="library_search">Search effects</string>
     <string name="library_filter_all">All</string>
-    <string name="library_filter_selected">Selected</string>
+    <string name="library_filter_selected">Favorites</string>
+    <string name="library_pick">Add %1$s</string>
+    <string name="library_favorite">Favorite</string>
     <string name="library_section_own">My Audio</string>
     <string name="library_section_airwindows">Airwindows</string>
     <string name="library_empty">No effects found</string>
@@ -221,7 +228,6 @@
     <string name="share_stems_summary">Cleaned WAVs for a DAW</string>
     <string name="share_backup">Back up project</string>
     <string name="share_backup_summary">Export whole project</string>
-    <string name="import_backup">Import project</string>
     <string name="import_failed">Not a valid project: expected a My Audio backup or a ZIP of MP3, Ogg or WAV files.</string>
     <string name="import_default_name">Imported project</string>
     <string name="share_chooser_title">Share</string>
@@ -265,9 +271,8 @@
     <string name="tuner_mic_active">Listening · %1$s</string>
     <string name="tuner_starting">Opening microphone…</string>
     <string name="tuner_searching">Finding the pitch…</string>
+    <string name="project_preparing_mix">Preparing the mix …</string>
     <string name="project_settings_title">Project settings</string>
-    <string name="import_track">Import track</string>
-    <string name="import_track_summary">MP3, OGG or WAV as a new track from the project start</string>
     <string name="import_track_failed">The file could not be imported as a track.</string>
     <string name="tuner_summary">Tune the guitar before the take</string>
     <string name="notes_scroll">Scroll notes along</string>
@@ -313,6 +318,8 @@
     <string name="home_new">New</string>
     <string name="new_project">Project</string>
     <string name="new_project_summary">Record and mix</string>
+    <string name="new_import">Import</string>
+    <string name="new_import_summary">A project from a file</string>
     <string name="new_setlist">Setlist</string>
     <string name="new_setlist_summary">Play songs in order</string>
     <string name="join_setlist">Join setlist</string>

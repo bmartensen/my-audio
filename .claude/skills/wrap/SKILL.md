@@ -1,6 +1,6 @@
 ---
 name: wrap
-description: Save a repository work session safely on develop, proportionally to what changed (full wrap or /wrap checkpoint). Use when the user invokes /wrap or $wrap, or asks to wrap up, checkpoint, save or back up work by checking wiki consistency, verifying changes, committing to develop and pushing only when authorized.
+description: Save finished work on develop - verify, update wiki and changelog, scan for secrets, commit, merge and remove ticket worktrees, push. Use only when the user invokes /wrap or $wrap (optionally with "checkpoint", "all" or issue numbers) or explicitly asks to commit, save or wrap up the work.
 ---
 
 Read and follow the repository-root `.agents/skills/wrap/SKILL.md` in full.

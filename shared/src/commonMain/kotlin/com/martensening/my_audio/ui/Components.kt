@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import com.martensening.my_audio.resources.Res
 import com.martensening.my_audio.resources.*
 import com.martensening.my_audio.ui.theme.RecordRed
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -78,9 +79,9 @@ val TransportRailWidth = 168.dp
 
 /** Borderless add action with the same rounded hover/press state throughout the app. */
 @Composable
-fun AddItemButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+fun AddItemButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: DrawableResource = Res.drawable.ic_add) {
     TextButton(onClick = onClick, enabled = enabled) {
-        Icon(painterResource(Res.drawable.ic_add), contentDescription = null,
+        Icon(painterResource(icon), contentDescription = null,
             modifier = Modifier.padding(end = 8.dp))
         Text(label)
     }

@@ -1,15 +1,20 @@
 #include "ProjectMix.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <memory>
+#include <thread>
 
 #include "AirwindowsEffects.h"
 #include "AmpCabinet.h"
 #include "BleedRemoval.h"
 #include "Log.h"
+#include "LevelMemory.h"
 #include "Loudness.h"
+#include "RenderCache.h"
 #include "Tone.h"
 #include "TrackProcessing.h"
 #include "Wav.h"
@@ -19,10 +24,6 @@ namespace {
 
 constexpr const char *kTag = "MyAudioEngine";
 constexpr int kSampleRate = kProjectSampleRate;
-// Master stage of every mix (Play, Record, Share): loudness target, peak ceiling and boost cap.
-constexpr float kMasterLufs = -14.0f;
-constexpr float kMasterCeilingDb = -1.0f;
-constexpr float kMasterMaxGainDb = 24.0f;
 
 /** Removes the recorded click and, with a reference, the speaker bleed (see BleedRemoval.h). */
 void cleanTake(const TrackSource &source, std::vector<float> &samples) {
@@ -124,15 +125,16 @@ bool loadCleanTake(const TrackSource &source, std::vector<int16_t> &pcm, std::ve
  * either side leaves the signal as it is; the correction is capped so a near-silent effect output
  * is not lifted into noise.
  */
-void matchLoudness(std::vector<float> &left, std::vector<float> &right, double targetLufs) {
+float matchLoudness(std::vector<float> &left, std::vector<float> &right, double targetLufs) {
     constexpr double kMaxCorrectionDb = 24.0;
-    if (!std::isfinite(targetLufs)) return;
+    if (!std::isfinite(targetLufs)) return 1.0f;
     const double after = integratedLoudnessStreamed(left, right);
-    if (!std::isfinite(after)) return;
+    if (!std::isfinite(after)) return 1.0f;
     const double correctionDb = std::clamp(targetLufs - after, -kMaxCorrectionDb, kMaxCorrectionDb);
     const auto gain = static_cast<float>(std::pow(10.0, correctionDb / 20.0));
     for (float &sample : left) sample *= gain;
     for (float &sample : right) sample *= gain;
+    return gain;
 }
 
 }  // namespace
@@ -169,8 +171,12 @@ std::vector<EffectSlot> decodeEffectChain(const float *values, size_t count) {
 }
 
 void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &left, std::vector<float> &right,
-                      bool &stereo, int sampleRate) {
-    for (const EffectSlot &slot : chain) {
+                      bool &stereo, int sampleRate, std::vector<float> *matches, const RenderContext &context) {
+    if (matches != nullptr) matches->assign(chain.size(), 1.0f);
+    const std::function<void()> checkpoint = [&context] { context.check(); };
+    for (size_t index = 0; index < chain.size(); ++index) {
+        context.check();
+        const EffectSlot &slot = chain[index];
         const std::vector<float> &p = slot.parameters;
         switch (slot.type) {
             case EffectType::Tone:
@@ -198,9 +204,12 @@ void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &
                 // Airwindows effects are stereo in and out; a mono signal enters on both channels.
                 if (!stereo) right = left;
                 const std::vector<float> values(p.begin() + 1, p.end());
-                if (applyAirwindows(static_cast<int>(p[0]), values, left, right, sampleRate)) {
+                if (applyAirwindows(static_cast<int>(p[0]), values, left, right, sampleRate, checkpoint)) {
                     stereo = true;
-                    if (match) matchLoudness(left, right, before);
+                    if (match) {
+                        const float gain = matchLoudness(left, right, before);
+                        if (matches != nullptr) (*matches)[index] = gain;
+                    }
                 } else {
                     MYAUDIO_LOGW(kTag, "Skipping unknown Airwindows effect %d", static_cast<int>(p[0]));
                     if (!stereo) right.clear();
@@ -226,18 +235,26 @@ void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &
                 const size_t tail = static_cast<size_t>(processor->tailFrames());
                 left.resize(left.size() + tail, 0.0f);
                 if (stereo) right.resize(left.size(), 0.0f);
-                processor->process(left.data(), stereo ? right.data() : nullptr, static_cast<int>(left.size()));
+                constexpr size_t kChunk = 48000;
+                for (size_t start = 0; start < left.size(); start += kChunk) {
+                    context.check();
+                    processor->process(left.data() + start, stereo ? right.data() + start : nullptr,
+                                       static_cast<int>(std::min(kChunk, left.size() - start)));
+                }
                 if (match) {
+                    float applied = 1.0f;
                     if (stereo) {
-                        matchLoudness(left, right, before);
+                        applied = matchLoudness(left, right, before);
                     } else {
                         // Measured on both channels like the input, then applied to the mono signal.
                         const double after = integratedLoudnessStreamed(left, left);
                         if (std::isfinite(before) && std::isfinite(after)) {
                             const auto gain = static_cast<float>(std::pow(10.0, std::clamp(before - after, -24.0, 24.0) / 20.0));
                             for (float &sample : left) sample *= gain;
+                            applied = gain;
                         }
                     }
+                    if (matches != nullptr) (*matches)[index] = applied;
                 }
                 break;
             }
@@ -245,65 +262,196 @@ void applyEffectChain(const std::vector<EffectSlot> &chain, std::vector<float> &
     }
 }
 
-bool loadProcessedTake(const TrackSource &source, std::vector<float> &left, std::vector<float> &right) {
+bool loadProcessedTake(const TrackSource &source, std::vector<float> &left, std::vector<float> &right, float *normalizeGain) {
+    if (normalizeGain != nullptr) *normalizeGain = 1.0f;
     std::vector<int16_t> pcm;
     if (!loadCleanTake(source, pcm, left, right)) return false;
     if (!std::isnan(source.normalizeDb)) {
-        if (!right.empty()) normalizeStereoPeak(left, right, source.normalizeDb);
-        else normalizePeak(left, source.normalizeDb);
+        const float gain = !right.empty() ? normalizeStereoPeak(left, right, source.normalizeDb)
+                                          : normalizePeak(left, source.normalizeDb);
+        if (normalizeGain != nullptr) *normalizeGain = gain;
     }
     return true;
 }
 
-void applyMasterStage(std::vector<float> &left, std::vector<float> &right) {
-    masterLoudness(left, right, kMasterLufs, kMasterCeilingDb, kMasterMaxGainDb, kSampleRate);
+float applyMasterStage(std::vector<float> &left, std::vector<float> &right) {
+    return masterLoudness(left, right, kMasterLufs, kMasterCeilingDb, kMasterMaxGainDb, kSampleRate);
 }
 
 void renderProjectMix(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
-                      std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+                      std::vector<float> &mixLeft, std::vector<float> &mixRight, const RenderContext &context) {
     const auto renderStart = std::chrono::steady_clock::now();
-    mixTracks(sources, mixLeft, mixRight);
+    if (context.levels != nullptr && !sources.empty()) context.levels->open(sources.front().path);
+    mixTracks(sources, mixLeft, mixRight, context);
+    const auto summed = std::chrono::steady_clock::now();
     // Master chain on the summed mix, then -14 LUFS with a -1 dBFS limiter; quiet projects are lifted by at most 24 dB.
     if (!mixLeft.empty()) {
         bool stereo = true;
-        applyEffectChain(master, mixLeft, mixRight, stereo, kSampleRate);
+        std::vector<float> matches;
+        applyEffectChain(master, mixLeft, mixRight, stereo, kSampleRate, &matches, context);
+        context.check();
+        std::vector<float> gains{applyMasterStage(mixLeft, mixRight)};
+        if (context.levels != nullptr) {
+            gains.insert(gains.end(), matches.begin(), matches.end());
+            context.levels->note(mixKey(sources, master), gains);
+            context.levels->save();
+        }
     }
-    applyMasterStage(mixLeft, mixRight);
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - renderStart);
-    MYAUDIO_LOGI(kTag, "Rendered stereo mix of %zu tracks (%.1f s) in %lld ms", sources.size(),
-                 static_cast<double>(mixLeft.size()) / kSampleRate, static_cast<long long>(elapsed.count()));
+    const auto tracks = std::chrono::duration_cast<std::chrono::milliseconds>(summed - renderStart);
+    MYAUDIO_LOGI(kTag, "Rendered stereo mix of %zu tracks (%.1f s) in %lld ms, tracks %lld ms", sources.size(),
+                 static_cast<double>(mixLeft.size()) / kSampleRate, static_cast<long long>(elapsed.count()),
+                 static_cast<long long>(tracks.count()));
 }
 
-void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+namespace {
+
+void appendChain(std::string &key, const std::vector<EffectSlot> &chain) {
+    const auto append = [&key](const auto &value) { key.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    for (const EffectSlot &slot : chain) {
+        append(slot.type);
+        const bool tone = slot.type == EffectType::AmpModel || slot.type == EffectType::AmpModelLevelMatched ||
+                          slot.type == EffectType::Cabinet || slot.type == EffectType::CabinetLevelMatched;
+        // A tone's handle differs between runs, its file does not.
+        if (tone) key += tonePath(static_cast<int>(slot.parameters[0]));
+        for (size_t i = tone ? 1 : 0; i < slot.parameters.size(); ++i) append(slot.parameters[i]);
+        key += ';';
+    }
+}
+
+}  // namespace
+
+std::string renderKey(const TrackSource &source) {
+    std::string key = source.path + '\n' + source.referencePath + '\n' + source.cachePath + '\n';
+    const auto append = [&key](const auto &value) { key.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    append(source.offsetFrames);
+    append(source.countInFrames);
+    append(source.shiftFrames);
+    append(source.latencyFrames);
+    append(source.metronomeBpm);
+    append(source.metronomeVolume);
+    append(source.normalizeDb);
+    appendChain(key, source.effects);
+    return key;
+}
+
+std::string mixKey(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
+    std::string key = "mix\n";
+    const auto append = [&key](const auto &value) { key.append(reinterpret_cast<const char *>(&value), sizeof(value)); };
+    for (const TrackSource &source : sources) {
+        key += renderKey(source);
+        append(source.gain);
+        append(source.pan);
+        for (const VolumePoint &point : source.volumeEnvelope) {
+            append(point.frame);
+            append(point.gain);
+        }
+        key += '\n';
+    }
+    appendChain(key, master);
+    return key;
+}
+
+namespace {
+
+/** Null if the take cannot be read. */
+std::shared_ptr<const RenderedTrack> renderTrack(const TrackSource &source, const RenderContext &context) {
+    auto track = std::make_shared<RenderedTrack>();
+    float normalize = 1.0f;
+    if (!loadProcessedTake(source, track->left, track->right, &normalize)) return nullptr;
+    track->stereoInput = !track->right.empty();
+    bool stereo = track->stereoInput;
+    std::vector<float> matches;
+    applyEffectChain(source.effects, track->left, track->right, stereo, kSampleRate, &matches, context);
+    if (!stereo) track->right.clear();
+    track->levels = {normalize};
+    track->levels.insert(track->levels.end(), matches.begin(), matches.end());
+    return track;
+}
+
+void addTrack(const TrackSource &source, const RenderedTrack &track, std::vector<float> &mixLeft, std::vector<float> &mixRight) {
+    const std::vector<float> &left = track.left;
+    // A mono track without stereo effect plays the same signal on both channels.
+    const std::vector<float> &right = track.right.empty() ? track.left : track.right;
+    float panLeft = 1.0f;
+    float panRight = 1.0f;
+    if (track.stereoInput) balanceGains(source.pan, panLeft, panRight);
+    else panGains(source.pan, panLeft, panRight);
+
+    // Frames before project start (the compensated latency) are dropped.
+    const int64_t end = source.offsetFrames + static_cast<int64_t>(left.size());
+    if (end > static_cast<int64_t>(mixLeft.size())) {
+        mixLeft.resize(static_cast<size_t>(std::max<int64_t>(end, 0)), 0.0f);
+        mixRight.resize(mixLeft.size(), 0.0f);
+    }
+    const int64_t first = std::max<int64_t>(0, -source.offsetFrames);
+    size_t segment = 0;
+    for (int64_t index = first; index < static_cast<int64_t>(left.size()); ++index) {
+        const int64_t frame = source.offsetFrames + index;
+        const float gain = source.gain * envelopeGain(source.volumeEnvelope, frame, segment);
+        mixLeft[frame] += gain * panLeft * left[index];
+        mixRight[frame] += gain * panRight * right[index];
+    }
+}
+
+/** Tracks rendered at the same time; leaves cores for the audio callback and the interface. */
+size_t renderThreads(const std::vector<TrackSource> &sources) {
+    size_t threads = std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 1, 4);
+    // Long tracks take a few hundred megabytes each while their effects run; then fewer at a time.
+    constexpr int64_t kWorkingBytes = 384ll * 1024 * 1024;
+    int64_t longest = 1;
+    for (const TrackSource &source : sources) {
+        WavReader take;
+        if (take.open(source.path)) longest = std::max(longest, take.frames());
+    }
+    const int64_t bytes = longest * 2 * static_cast<int64_t>(sizeof(float));
+    return static_cast<size_t>(std::clamp<int64_t>(kWorkingBytes / bytes, 1, static_cast<int64_t>(threads)));
+}
+
+
+}  // namespace
+
+void mixTracks(const std::vector<TrackSource> &sources, std::vector<float> &mixLeft, std::vector<float> &mixRight,
+               const RenderContext &context) {
+    RenderCache *cache = context.cache;
     mixLeft.clear();
     mixRight.clear();
-    std::vector<float> samples;
-    std::vector<float> wetRight;
-    for (const TrackSource &source : sources) {
-        if (!loadProcessedTake(source, samples, wetRight)) continue;
-        const bool stereoInput = !wetRight.empty();
-        bool stereo = stereoInput;
-        applyEffectChain(source.effects, samples, wetRight, stereo, kSampleRate);
-        // A mono track without stereo effect plays the same signal on both channels.
-        const std::vector<float> &right = stereo ? wetRight : samples;
-        float panLeft = 1.0f;
-        float panRight = 1.0f;
-        if (stereoInput) balanceGains(source.pan, panLeft, panRight);
-        else panGains(source.pan, panLeft, panRight);
-
-        // Frames before project start (the compensated latency) are dropped.
-        const int64_t end = source.offsetFrames + static_cast<int64_t>(samples.size());
-        if (end > static_cast<int64_t>(mixLeft.size())) {
-            mixLeft.resize(static_cast<size_t>(std::max<int64_t>(end, 0)), 0.0f);
-            mixRight.resize(mixLeft.size(), 0.0f);
+    std::vector<std::string> keys;
+    if (cache != nullptr) {
+        for (const TrackSource &source : sources) keys.push_back(renderKey(source));
+    }
+    // A few tracks at a time, summed in their order, so the result never depends on the threads.
+    const size_t step = renderThreads(sources);
+    for (size_t begin = 0; begin < sources.size(); begin += step) {
+        const size_t count = std::min(step, sources.size() - begin);
+        std::vector<std::shared_ptr<const RenderedTrack>> tracks(count);
+        std::vector<size_t> missing;
+        for (size_t i = 0; i < count; ++i) {
+            if (cache != nullptr) tracks[i] = cache->find(keys[begin + i]);
+            if (!tracks[i]) missing.push_back(i);
         }
-        const int64_t first = std::max<int64_t>(0, -source.offsetFrames);
-        size_t segment = 0;
-        for (int64_t index = first; index < static_cast<int64_t>(samples.size()); ++index) {
-            const int64_t frame = source.offsetFrames + index;
-            const float gain = source.gain * envelopeGain(source.volumeEnvelope, frame, segment);
-            mixLeft[frame] += gain * panLeft * samples[index];
-            mixRight[frame] += gain * panRight * right[index];
+        context.check();
+        std::atomic<bool> abandoned{false};
+        const auto render = [&](size_t i) {
+            try {
+                tracks[i] = renderTrack(sources[begin + i], context);
+            } catch (const RenderAbandoned &) {
+                abandoned = true;
+            }
+        };
+        std::vector<std::thread> threads;
+        for (size_t m = 1; m < missing.size(); ++m) threads.emplace_back(render, missing[m]);
+        if (!missing.empty()) render(missing[0]);
+        for (std::thread &thread : threads) thread.join();
+        for (const size_t i : missing) {
+            if (!tracks[i]) continue;
+            if (cache != nullptr) cache->store(keys[begin + i], tracks[i], keys);
+            if (context.levels != nullptr) context.levels->note(renderKey(sources[begin + i]), tracks[i]->levels);
+        }
+        // What was finished stays usable.
+        if (abandoned) throw RenderAbandoned{};
+        for (size_t i = 0; i < count; ++i) {
+            if (tracks[i]) addTrack(sources[begin + i], *tracks[i], mixLeft, mixRight);
         }
     }
 }

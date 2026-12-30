@@ -408,6 +408,11 @@ int loadTone(const std::string &path, ToneKind kind) {
     return static_cast<int>(gRegistry.size() - 1);
 }
 
+std::string tonePath(int handle) {
+    std::lock_guard<std::mutex> lock(gRegistryMutex);
+    return handle >= 0 && handle < static_cast<int>(gRegistry.size()) ? gRegistry[handle].path : std::string();
+}
+
 std::unique_ptr<ToneProcessor> ToneProcessor::create(ToneKind kind, int handle, float inputDb, float outputDb,
                                                      bool stereo, int sampleRate) {
     ToneEntry entry;

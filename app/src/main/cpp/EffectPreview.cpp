@@ -62,15 +62,11 @@ bool EffectPreview::setTrack(const TrackSource &source, int64_t startFrame, int6
     return true;
 }
 
-bool EffectPreview::setMix(const std::vector<TrackSource> &sources, int64_t startFrame, int64_t frames) {
-    std::vector<float> left;
-    std::vector<float> right;
-    if (frames <= 0) return false;
-    mixTracks(sources, left, right);
+bool EffectPreview::setMix(std::vector<float> left, std::vector<float> right) {
     if (left.empty()) return false;
     std::lock_guard<std::mutex> guard(mLock);
-    mLeft = excerpt(left, startFrame, frames);
-    mRight = excerpt(right, startFrame, frames);
+    mLeft = std::move(left);
+    mRight = std::move(right);
     mMaster = true;
     prepareLocked();
     return true;

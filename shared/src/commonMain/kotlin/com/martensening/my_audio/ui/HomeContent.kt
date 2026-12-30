@@ -59,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The start page, shared by Android and desktop: project and setlist cards with rename/delete, newest first, and a
- * "New" action below them that offers a project, a setlist or joining one; import and settings at the top, the big
+ * "New" action below them that offers a project, a setlist, joining one or an import; the library and settings at the top, the big
  * Record button (quick start: new project and take at once) at the bottom, or in a right-side rail in landscape when
  * [landscapeRail] is enabled (Android). The platform supplies data and actions.
  */
@@ -112,12 +112,8 @@ fun HomeContent(
                             contentDescription = stringResource(Res.string.library_title)
                         )
                     }
-                    IconButton(onClick = onImport, enabled = !importing) {
-                        if (importing) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Icon(
-                            painter = painterResource(Res.drawable.ic_import),
-                            contentDescription = stringResource(Res.string.import_backup)
-                        )
+                    if (importing) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
@@ -197,6 +193,7 @@ fun HomeContent(
             onProject = onNewProject,
             onSetlist = onNewSetlist,
             onJoin = onJoinSetlist,
+            onImport = onImport.takeUnless { importing },
             onDismiss = { choosingNew = false }
         )
     }
@@ -330,9 +327,10 @@ private sealed interface HomeItem {
     }
 }
 
-/** "New": a project (the recording workflow), a setlist, or joining a nearby host's setlist where possible. */
+/** "New": a project (the recording workflow), a setlist, joining a nearby host's setlist where possible, or importing. */
 @Composable
-private fun NewItemDialog(onProject: () -> Unit, onSetlist: () -> Unit, onJoin: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun NewItemDialog(onProject: () -> Unit, onSetlist: () -> Unit, onJoin: (() -> Unit)?, onImport: (() -> Unit)?,
+                          onDismiss: () -> Unit) {
     @Composable
     fun Choice(icon: org.jetbrains.compose.resources.DrawableResource, title: String, summary: String, onClick: () -> Unit) {
         ListItem(
@@ -358,6 +356,11 @@ private fun NewItemDialog(onProject: () -> Unit, onSetlist: () -> Unit, onJoin: 
                 if (onJoin != null) {
                     Choice(Res.drawable.ic_group, stringResource(Res.string.join_setlist),
                         stringResource(Res.string.join_setlist_summary), onJoin)
+                }
+                // Null while an import is running.
+                if (onImport != null) {
+                    Choice(Res.drawable.ic_import, stringResource(Res.string.new_import),
+                        stringResource(Res.string.new_import_summary), onImport)
                 }
             }
         },

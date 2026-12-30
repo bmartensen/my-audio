@@ -51,6 +51,9 @@ void MultitrackEngine::seekPlayback(int64_t frame) {
 std::vector<float> MultitrackEngine::renderPlayback() {
     std::lock_guard<std::mutex> guard(mLock);
     if (mOutput) return {};
+    mMix.settle();
+    if (mMix.streaming()) return {};
+    GlidingGain unity;
     // Same output as the playback callback: the mix plus the click if it is currently audible,
     // ending where playback ends.
     // Interleaved stereo.
@@ -62,7 +65,7 @@ std::vector<float> MultitrackEngine::renderPlayback() {
     for (size_t start = 0; start < frames; start += kChunk) {
         const int chunk = static_cast<int>(std::min<size_t>(kChunk, frames - start));
         // Shared mixes keep their level; the master volume only sets how loud Play is.
-        mix(output.data() + start * 2, 2, chunk, 1.0f);
+        mix(output.data() + start * 2, 2, chunk, unity, 1.0f);
     }
     mPosition = savedPosition;
     return output;
@@ -78,14 +81,44 @@ void MultitrackEngine::setMetronome(bool enabled, float bpm, float volume) {
     mMetronomeEnabled.store(enabled, std::memory_order_relaxed);
 }
 
-bool MultitrackEngine::setTracks(const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
-    std::lock_guard<std::mutex> guard(mLock);
-    if (mOutput) return false;
-    std::vector<float> mixLeft;
-    std::vector<float> mixRight;
-    renderProjectMix(sources, master, mixLeft, mixRight);
-    mMixLeft = std::move(mixLeft);
-    mMixRight = std::move(mixRight);
+bool MultitrackEngine::setTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master) {
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording) return false;
+    }
+    // Without the lock: a running playback stays controllable (stop, seek) while the new mix renders.
+    return play(version, true, mLoader.render(version, sources, master));
+}
+
+bool MultitrackEngine::streamTracks(int64_t version, const std::vector<TrackSource> &sources, const std::vector<EffectSlot> &master,
+                        int64_t startFrame) {
+    bool playing;
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording || mLoader.outdated(version)) return false;
+        if (mCompleteVersion == version) return true;
+        playing = mOutput && !mMonitorOnly;
+        if (playing) startFrame = mPosition.load(std::memory_order_relaxed);
+        else mPosition = startFrame;
+    }
+    return play(version, false, mLoader.stream(sources, master, startFrame, playing, mPosition));
+}
+
+bool MultitrackEngine::play(int64_t version, bool complete, std::unique_ptr<MixSource> mix) {
+    if (!mix) return false;
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        if (mRecording || mLoader.outdated(version)) return false;
+        // The complete mix was faster than its stream.
+        if (!complete && mCompleteVersion == version) return true;
+        mCompleteVersion = complete ? version : -1;
+        if (!mOutput || mMonitorOnly) {
+            mMix.set(std::move(mix));
+            return true;
+        }
+        mMix.replace(std::move(mix));
+    }
+    mMix.awaitHandover();
     return true;
 }
 
@@ -249,9 +282,11 @@ bool MultitrackEngine::startMonitoring(int outputDeviceId, int inputDeviceId, bo
 bool MultitrackEngine::startPlayback(int64_t startFrame, int outputDeviceId, bool bluetooth) {
     std::lock_guard<std::mutex> guard(mLock);
     closeInactiveMonitor();
-    if (mOutput || mMixLeft.empty()) return false;
+    if (!mOutput) mMix.settle();
+    if (mOutput || mixFrames() == 0) return false;
     mPosition = std::clamp<int64_t>(startFrame, 0, mixFrames());
     mSeekRequest = -1;
+    mPlaybackGain.reset(mMasterVolume.load(std::memory_order_relaxed));
     mRecording = false;
     mStreamError = 0;
     mInputReadFailed = false;
@@ -276,6 +311,10 @@ bool MultitrackEngine::startRecording(const std::string &path, const std::string
     mLastStartError = kTransportStartFailed;
     closeInactiveMonitor();
     if (mOutput) return false;
+    mMix.settle();
+    // A gap in a stream would shift the take.
+    if (mMix.streaming()) return false;
+    mPlaybackGain.reset(mMasterVolume.load(std::memory_order_relaxed));
     mPosition = std::max<int64_t>(0, startFrame) - std::max<int64_t>(0, countInFrames);
     mSeekRequest = -1;  // takes start at their start frame, never at a stale jump target
     mInputPeak = 0.0f;
@@ -302,7 +341,7 @@ bool MultitrackEngine::startRecording(const std::string &path, const std::string
     mFifo = std::make_unique<oboe::FifoBuffer>(sizeof(float), kFifoSeconds * kSampleRate);
     // Capture exactly what is played (effects as they are now), in step with the take.
     mReferenceFifo.reset();
-    if (!referencePath.empty() && !mMixLeft.empty() && mReferenceWav.open(referencePath, kSampleRate)) {
+    if (!referencePath.empty() && mixFrames() > 0 && mReferenceWav.open(referencePath, kSampleRate)) {
         mReferenceFifo = std::make_unique<oboe::FifoBuffer>(sizeof(float), kFifoSeconds * kSampleRate);
         mReferenceScratch.assign(static_cast<size_t>(mOutput->getBufferCapacityInFrames()), 0.0f);
     }
@@ -444,6 +483,7 @@ int64_t MultitrackEngine::stopTransport() {
     if (mRecording) logStreams("stop");
     mActive = false;
     closeStreams();
+    dropStream();
     mMonitorOnly = false;
     if (!mRecording) return -1;
     mRecording = false;
@@ -456,6 +496,12 @@ int64_t MultitrackEngine::stopTransport() {
         __android_log_print(ANDROID_LOG_WARN, kTag, "Dropped %lld input frames", static_cast<long long>(mDroppedFrames.load()));
     }
     return frames;
+}
+
+// A stopped stream would keep computing; the next Play starts a new one where it begins.
+void MultitrackEngine::dropStream() {
+    mMix.settle();
+    if (mMix.streaming()) mMix.set(nullptr);
 }
 
 void MultitrackEngine::closeInactiveMonitor() {
@@ -481,18 +527,28 @@ void MultitrackEngine::closeStreams() {
     setSharedInputStream(mInput);
 }
 
-void MultitrackEngine::mix(float *output, int channels, int numFrames, float volume, float *mixOnly) {
+void MultitrackEngine::mix(float *output, int channels, int numFrames, GlidingGain &gain, float volumeTarget, float *mixOnly) {
     const int64_t seek = mSeekRequest.exchange(-1, std::memory_order_relaxed);
     int64_t position = seek >= 0 ? seek : mPosition.load(std::memory_order_relaxed);
-    const int64_t length = mixFrames();
     const bool metronome = mMetronomeEnabled.load(std::memory_order_relaxed);
     const ClickGrid grid(mMetronomeBpm.load(std::memory_order_relaxed), kSampleRate);
     const float metronomeGain = mMetronomeGain.load(std::memory_order_relaxed);
+    if (!mMix.beginBlock(position, numFrames)) {
+        // A stream that is still computing: silence, and the position waits.
+        std::fill_n(output, numFrames * channels, 0.0f);
+        if (mixOnly != nullptr) std::fill_n(mixOnly, numFrames, 0.0f);
+        mPosition.store(position, std::memory_order_relaxed);
+        return;
+    }
+    gain.begin(volumeTarget, numFrames);
     for (int frame = 0; frame < numFrames; ++frame) {
         const int64_t projectFrame = position++;
-        const bool inMix = projectFrame >= 0 && projectFrame < length;
-        float left = inMix ? volume * mMixLeft[projectFrame] : 0.0f;
-        float right = inMix ? volume * mMixRight[projectFrame] : 0.0f;
+        float left;
+        float right;
+        mMix.sample(projectFrame, left, right);
+        const float volume = gain.next();
+        left *= volume;
+        right *= volume;
         // The overdub reference is what a mono microphone hears: the sum of both channels.
         if (mixOnly != nullptr) mixOnly[frame] = 0.5f * (left + right);
         if (metronome) {
@@ -514,6 +570,8 @@ void MultitrackEngine::mix(float *output, int channels, int numFrames, float vol
             for (int channel = 2; channel < channels; ++channel) out[channel] = 0.0f;
         }
     }
+    gain.end();
+    mMix.endBlock();
     mPosition.store(position, std::memory_order_relaxed);
 }
 
@@ -563,7 +621,7 @@ oboe::DataCallbackResult MultitrackEngine::onBothStreamsReady(const void *inputD
         const bool captureReference = mReferenceFifo != nullptr &&
                                       numOutputFrames <= static_cast<int>(mReferenceScratch.size());
         // The reference is the playback alone: it is captured before the monitored microphone is added.
-        mix(output, outputChannels, numOutputFrames, mMasterVolume.load(std::memory_order_relaxed),
+        mix(output, outputChannels, numOutputFrames, mPlaybackGain, mMasterVolume.load(std::memory_order_relaxed),
             captureReference ? mReferenceScratch.data() : nullptr);
         if (captureReference && mReferenceFifo->write(mReferenceScratch.data(), numOutputFrames) != numOutputFrames) {
             mDroppedFrames.fetch_add(numOutputFrames, std::memory_order_relaxed);
@@ -642,7 +700,7 @@ oboe::DataCallbackResult MultitrackEngine::PlaybackCallback::onAudioReady(oboe::
         return oboe::DataCallbackResult::Continue;
     }
     mEngine.mix(static_cast<float *>(audioData), stream->getChannelCount(), numFrames,
-                mEngine.mMasterVolume.load(std::memory_order_relaxed));
+                mEngine.mPlaybackGain, mEngine.mMasterVolume.load(std::memory_order_relaxed));
     if (mEngine.positionFrames() >= mEngine.mixFrames()) {
         mEngine.mActive.store(false, std::memory_order_relaxed);
         return oboe::DataCallbackResult::Stop;
