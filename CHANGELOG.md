@@ -4,17 +4,11 @@ User-visible changes by released version, newest first. Intermediate test builds
 
 ## 0.14.1
 
-- **Play** starts almost at once, also in long songs with amp models and cabinets, and a change while listening is heard within moments. My Audio computes the mix while it plays and finishes it in the background.
-- **Record** says when it still prepares the mix.
-- **New** on the home screen also imports a project.
-
-## 0.14.0
-
-- **Mix while listening:** mute, solo, volume, pan and effects of tracks and the master can be changed during playback. **Undo** and **Redo** work during playback, too.
+- **Mix while listening:** mute, solo, volume, pan and effects of tracks and the master can be changed during playback and are heard within moments. **Undo** and **Redo** work during playback, too.
+- **Play** starts almost at once, also in long songs with amp models and cabinets. My Audio computes the mix while it plays and finishes it in the background. **Record** says when it still prepares the mix.
 - Track and master settings open with a **tap** on the card, as a sheet from the bottom on Android and at the right edge on Windows. Every change applies at once, with **Play**, **Solo** and **Undo** always in view. Metronome and project settings open the same way.
 - **Add effect** opens the whole effect library inside the project, with search and audition. The effects you selected in the library are now your **favorites** and come first.
-- **New track** offers an empty track or an audio file to import.
-- Changes to tracks are calculated faster, because My Audio only processes the tracks that changed.
+- **New track** offers an empty track or an audio file to import, and **New** on the home screen also imports a project.
 
 ## 0.13.2
 
