@@ -54,3 +54,7 @@ google-services.json
 *.dll
 *.log
 *.hprof
+
+# Local ticket drafts
+.ticket/
+.tickets/

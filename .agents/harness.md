@@ -1,6 +1,6 @@
 # Harness
 
-**Harness version: 4.0**
+**Harness version: 4.1**
 
 This repository uses the shared assistant harness from [github.com/bmartensen/harness](https://github.com/bmartensen/harness): one lean Core policy for several assistant clients, four canonical skills (`ticket`, `decide`, `wrap`, `release`), optional harness modules, update-safe project extensibility, a wiki in the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) as the only project memory, GitHub Issues as the only list of open work, and releases from `develop` to `main` through pull requests. The harness is copied in at a tagged version; the line above records which one. This file is harness-owned, so an update replaces it and with it the recorded version.
 
@@ -35,6 +35,7 @@ AGENTS.md CLAUDE.md .agents/README.md .agents/harness.md .agents/skills/ticket .
 | `.wiki/microsoft-store.md`, `.wiki/google-play.md` | Store listings, only when opting into `store-listings` |
 | `.github/ISSUE_TEMPLATE/*` | Issue forms worded for the project |
 | `.claude/settings.json` | Claude Code settings shared by the project; the starter turns off commit and pull request attribution |
+| `.gitignore` | Ignored files of the project; the starter ignores local ticket drafts in `.ticket/` and `.tickets/` |
 | everything else | Code, other wiki pages and project tooling |
 
 ## Adopting the harness
@@ -74,6 +75,7 @@ Run these steps on `develop` in a clean working tree, from Git Bash, a POSIX she
    - `.wiki/index.md`: list the project's pages alongside the Core and enabled module pages. Move the entries of an existing wiki index under another name into it and delete the old file.
    - Give every existing wiki page the front matter described in [wiki pages](../.wiki/repository-rules.md#wiki-pages).
    - Merge any existing wiki page that covers a starter under another name (e.g. `product-requirements.md` → `app-requirements.md`) and delete the duplicate; move any wiki backlog to GitHub Issues and delete the backlog page.
+   - `.gitignore`: if the project already had one, add the lines of `skeleton/.gitignore` to it (`git show FETCH_HEAD:skeleton/.gitignore`).
    - Add optional `.agents/extensions/<skill>.md` hooks only where a skill genuinely needs project-specific steps beyond `.wiki/development.md`.
 5. Set up GitHub as in [repository rules](../.wiki/repository-rules.md#repository-settings): `develop` as default branch, protection of `main` and `develop`, merge commits only, milestones, and [label sync](../.wiki/repository-rules.md#label-sync).
 6. Review with `git status` and `git diff --staged`, stage the project-owned files, and commit on `develop` (through `wrap` or on explicit request), e.g. "Adopt harness <version>".

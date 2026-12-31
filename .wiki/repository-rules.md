@@ -40,6 +40,8 @@ Open work, feature requests and bug reports are GitHub Issues, never a backlog p
 - **Milestones:** one per planned version (e.g. `1.0`, or `0.10.x` when every build raises the patch version). It groups the version's issues and summarizes its agreed decisions in its description.
 - Agreed behavior still goes to [requirements](app-requirements.md) and decisions to [decisions](decisions.md); an issue links them instead of repeating them.
 
+**Local drafts.** `.tickets/` holds local ticket drafts as Markdown files, written by a person or a tool. Git ignores the folder and its content is never committed; open work still lives only in GitHub Issues. Searches that follow `.gitignore` skip it, so an assistant has to be pointed to the folder or file by name. It checks the content of a draft critically before acting on it. `.ticket/` is ignored as well.
+
 **Ticket first.** Every larger change is motivated by an issue before it is implemented: new or changed behavior, a new dependency or license, a change to a data format, the build or the release process, or work across several modules. The issue says why the change is made and what it covers; its commits reference it (`Closes #<n>` when they complete it). GitHub closes the issue when that commit reaches `develop`; its milestone names the release that ships it. Small things go without an issue: wording and typos, comments, documentation fixes, minor UI polish and obvious one-line fixes. When in doubt, open the issue; it costs a minute and keeps the history traceable.
 
 ## Wiki pages
